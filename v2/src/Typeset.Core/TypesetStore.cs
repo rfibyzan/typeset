@@ -4,6 +4,9 @@ namespace Typeset.Core;
 
 public enum ShortcutId { Format, Switcher, CapTable, CapFig, Heading, Menu }
 
+/// <summary>Where a caption config came from: the preset's <c>Captions_&lt;preset&gt;</c> entry or the legacy section.</summary>
+public enum CaptionSource { Preset, Legacy }
+
 /// <summary>Typed access to typeset.ini with 1.0.17 semantics. Holds no INI data: every call re-reads the file.</summary>
 public sealed class TypesetStore(IniFile ini)
 {
@@ -89,15 +92,25 @@ public sealed class TypesetStore(IniFile ini)
         return raw == "" ? null : raw;
     }
 
-    public CaptionConfig GetCaption(string preset, CaptionKind kind)
+    /// <summary>The 1.0.17 section that holds the caption settings used when the preset has none.</summary>
+    public static string LegacyCaptionSection(CaptionKind kind) => kind == CaptionKind.Table ? "CaptionTabel" : "CaptionGambar";
+
+    public CaptionConfig GetCaption(string preset, CaptionKind kind) => GetCaption(preset, kind, out _);
+
+    public CaptionConfig GetCaption(string preset, CaptionKind kind, out CaptionSource source)
     {
         string key = kind == CaptionKind.Table ? "Tabel" : "Gambar";
-        string legacy = kind == CaptionKind.Table ? "CaptionTabel" : "CaptionGambar";
+        string legacy = LegacyCaptionSection(kind);
         string defaultAlign = kind == CaptionKind.Table ? "Left" : "Center";
 
         string raw = preset != "" ? ini.Read("Captions_" + preset, key) : "";
-        if (raw != "") return CaptionConfig.Parse(raw, defaultAlign);
+        if (raw != "")
+        {
+            source = CaptionSource.Preset;
+            return CaptionConfig.Parse(raw, defaultAlign);
+        }
 
+        source = CaptionSource.Legacy;
         return new CaptionConfig(
             ini.Read(legacy, "Font", "Times New Roman"),
             ini.Read(legacy, "Size", "10"),

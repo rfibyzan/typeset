@@ -57,6 +57,41 @@ public class TypesetStoreTests : IDisposable
     }
 
     [Fact]
+    public void GetCaption_ReportsPresetSource()
+    {
+        var (s, _) = FixtureStore();
+        var c = s.GetCaption("Laprak", CaptionKind.Figure, out var source);
+        Assert.Equal(CaptionSource.Preset, source);
+        Assert.Equal("1.5", c.Spacing);
+    }
+
+    [Fact]
+    public void GetCaption_ReportsLegacySource_WithNoActivePreset()
+    {
+        var (s, _) = FixtureStore();
+        s.GetCaption("", CaptionKind.Table, out var source);
+        Assert.Equal(CaptionSource.Legacy, source);
+    }
+
+    [Fact]
+    public void GetCaption_ReportsLegacySource_WhenPresetHasNoCaptionEntry()
+    {
+        var (s, p) = FixtureStore();
+        new IniFile(p).Write("Captions_TP", "Tabel", "");
+        s.GetCaption("TP", CaptionKind.Table, out var tableSource);
+        s.GetCaption("TP", CaptionKind.Figure, out var figureSource);
+        Assert.Equal(CaptionSource.Legacy, tableSource);
+        Assert.Equal(CaptionSource.Preset, figureSource);
+    }
+
+    [Fact]
+    public void LegacyCaptionSection_NamesThe1017Sections()
+    {
+        Assert.Equal("CaptionTabel", TypesetStore.LegacyCaptionSection(CaptionKind.Table));
+        Assert.Equal("CaptionGambar", TypesetStore.LegacyCaptionSection(CaptionKind.Figure));
+    }
+
+    [Fact]
     public void Activate_WritesActiveAndLastUsed()
     {
         var (s, p) = FixtureStore();
