@@ -208,7 +208,7 @@ internal sealed unsafe class SwitcherWindow
         if (restoreFocus && previous != 0 && previous != _hwnd && IsWindow(previous) != 0)
             SetForegroundWindow(previous);
 
-        SetProcessWorkingSetSize(GetCurrentProcess(), -1, -1);
+        TrimWorkingSet();
     }
 
     private void Activate(string name)

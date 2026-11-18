@@ -6,17 +6,24 @@ namespace Typeset.App.Ui;
 internal enum ToastKind { Ok, Error, Info }
 
 /// <summary>
-/// The bottom-right notification, ported from 1.0.17 ShowToast. One window is created on first use and reused;
-/// a new toast replaces the current one and restarts its timer. Main thread only.
+/// The bottom-right notification, ported from 1.0.17 ShowToast. One layered window is created on first use and reused;
+/// a new toast replaces the current one and restarts its timers. The fades step the window alpha from a timer so the
+/// thread keeps serving hotkeys while a toast is on screen. Main thread only.
 /// </summary>
 internal static unsafe class Toast
 {
     private const string ClassName = "Typeset.v2.Toast";
     private const string Dot = "●";
     private const nuint DismissTimer = 1;
-    private const uint FadeMs = 180;
+    private const nuint FadeTimer = 2;
+    private const uint FadeIntervalMs = 16;
+    private const int FadeSteps = 11;
 
+    private static bool s_classRegistered;
     private static nint s_hwnd;
+    private static int s_fadeStep;
+    private static bool s_fadingIn;
+    private static uint s_holdMs;
     private static nint s_background;
     private static string s_message = "";
     private static ToastKind s_kind;
@@ -33,9 +40,10 @@ internal static unsafe class Toast
         if (!EnsureWindow())
             return;
 
+        // Cancels a running fade or hold; the new toast starts again from transparent.
         KillTimer(s_hwnd, DismissTimer);
-        if (IsWindowVisible(s_hwnd) != 0)
-            ShowWindow(s_hwnd, SW_HIDE);
+        KillTimer(s_hwnd, FadeTimer);
+        SetFadeStep(0);
 
         s_message = message;
         s_kind = kind;
@@ -69,25 +77,34 @@ internal static unsafe class Toast
         int y = work.Bottom - height - 18;
         SetWindowPos(s_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
         InvalidateRect(s_hwnd, null, 0);
+        ShowWindow(s_hwnd, SW_SHOWNOACTIVATE);
 
-        if (AnimateWindow(s_hwnd, FadeMs, AW_BLEND) == 0)
-            ShowWindow(s_hwnd, SW_SHOWNOACTIVATE);
-        SetTimer(s_hwnd, DismissTimer, kind == ToastKind.Error ? 3500u : 1200u, 0);
+        s_holdMs = kind == ToastKind.Error ? 3500u : 1200u;
+        s_fadingIn = true;
+        if (SetTimer(s_hwnd, FadeTimer, FadeIntervalMs, 0) == 0)
+        {
+            SetFadeStep(FadeSteps);
+            SetTimer(s_hwnd, DismissTimer, s_holdMs, 0);
+        }
     }
 
     private static bool EnsureWindow()
     {
         if (s_hwnd != 0)
             return true;
-        try
+        if (!s_classRegistered)
         {
-            RegisterWindowClass(ClassName, &WndProc);
+            try
+            {
+                RegisterWindowClass(ClassName, &WndProc);
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
+            s_classRegistered = true;
         }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return false;
-        }
-        s_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, ClassName, "", WS_POPUP,
+        s_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_LAYERED, ClassName, "", WS_POPUP,
             0, 0, 0, 0, 0, 0, GetModuleHandleW(0), 0);
         if (s_hwnd == 0)
             return false;
@@ -157,11 +174,45 @@ internal static unsafe class Toast
         SelectObject(dc, old);
     }
 
+    private static void SetFadeStep(int step)
+    {
+        s_fadeStep = step;
+        SetLayeredWindowAttributes(s_hwnd, 0, (byte)(step * 255 / FadeSteps), LWA_ALPHA);
+    }
+
     private static void Dismiss()
     {
         KillTimer(s_hwnd, DismissTimer);
-        if (AnimateWindow(s_hwnd, FadeMs, AW_BLEND | AW_HIDE) == 0)
-            ShowWindow(s_hwnd, SW_HIDE);
+        s_fadingIn = false;
+        if (SetTimer(s_hwnd, FadeTimer, FadeIntervalMs, 0) == 0)
+            Hidden();
+    }
+
+    private static void FadeTick()
+    {
+        if (s_fadingIn)
+        {
+            SetFadeStep(Math.Min(s_fadeStep + 1, FadeSteps));
+            if (s_fadeStep == FadeSteps)
+            {
+                KillTimer(s_hwnd, FadeTimer);
+                SetTimer(s_hwnd, DismissTimer, s_holdMs, 0);
+            }
+        }
+        else
+        {
+            SetFadeStep(Math.Max(s_fadeStep - 1, 0));
+            if (s_fadeStep == 0)
+                Hidden();
+        }
+    }
+
+    /// <summary>End of every toast, so also the end of every action and letter pick: a good moment to trim.</summary>
+    private static void Hidden()
+    {
+        KillTimer(s_hwnd, FadeTimer);
+        ShowWindow(s_hwnd, SW_HIDE);
+        TrimWorkingSet();
     }
 
     [UnmanagedCallersOnly]
@@ -175,16 +226,16 @@ internal static unsafe class Toast
                 Paint(dc);
                 EndPaint(hwnd, &ps);
                 return 0;
-            case WM_PRINTCLIENT:
-                // AnimateWindow renders the fade from WM_PRINTCLIENT.
-                Paint(wParam);
-                return 0;
+
             case WM_ERASEBKGND:
                 return 1;
             case WM_MOUSEACTIVATE:
                 return MA_NOACTIVATE;
             case WM_TIMER when (nuint)wParam == DismissTimer:
                 Dismiss();
+                return 0;
+            case WM_TIMER when (nuint)wParam == FadeTimer:
+                FadeTick();
                 return 0;
         }
         return DefWindowProcW(hwnd, msg, wParam, lParam);

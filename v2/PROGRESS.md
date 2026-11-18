@@ -1,6 +1,6 @@
 # Typeset v2: Progress Handoff
 
-Snapshot taken 2026-11-18, after Task 11 (publish and memory gate).
+Snapshot taken 2026-11-18, after Task 11 (publish and memory gate) and the final-review fixes.
 
 | | |
 |---|---|
@@ -19,14 +19,18 @@ Published NativeAOT binary, this machine, 2026-11-18.
 
 | Check | Result | Budget |
 |---|---:|---|
-| `Typeset.exe` size | 1.89 MB (1,978,880 bytes) | |
+| `Typeset.exe` size | 1.89 MB (1,984,000 bytes) | |
 | Publish warnings | 1 known (see section 3), no AOT/trim warnings | none other |
-| Idle working set, 10 s after start, popup never shown | 14.10 MB, 13.41 MB, 13.40 MB (3 runs) | < 15 MB |
-| Working set after 5 popup open/Esc cycles + 5 s | 1.36 MB, 1.36 MB, 1.38 MB | < 15 MB |
+| Idle working set, 10 s after start, popup never shown | 0.21 MB (1 run, after the startup trim) | < 15 MB |
+| Working set after 5 popup open/Esc cycles + 5 s | 1.34 MB | < 15 MB |
+| Working set after a Word action (format, caption, heading) + toast | human check pending | < 15 MB |
 
-The post-popup number is low because hiding the popup calls `SetProcessWorkingSetSize(-1, -1)`, which trims the
-working set. The idle number is the one with real headroom risk: about 1 MB under the budget, measured before the first
-popup.
+Before the startup trim, idle was 14.10, 13.41 and 13.40 MB (3 runs), about 1 MB under the budget.
+
+The working set is trimmed with `SetProcessWorkingSetSize(-1, -1)` (`NativeMethods.TrimWorkingSet`) at three points:
+2.5 s after startup (one-shot timer), when the popup hides, and when a toast finishes fading out. Every action and
+every letter pick ends with a toast, so the COM/OLE pages a Word action pulls in are released a second or two after
+it. The after-Word-action number needs Word, so it was not measured by the agent.
 
 `measure-memory.ps1` runs against a temp copy of the fixture INI with every shortcut remapped to
 `Ctrl+Alt+Shift+F7..F11`, drives the popup from its own throwaway window (foreground pid verified before every key), and
@@ -55,6 +59,10 @@ Also pending, collected during review:
 - Popup flow: press `S`, then Ctrl+Shift+F in Word.
 - Win held + `S` in the popup.
 - High DPI and a second monitor (popup placement, toast placement, font size).
+- Toast fade (layered window, alpha stepped from a 16 ms timer): looks smooth, keeps its rounded corners, and a
+  hotkey pressed during a fade opens the popup without delay.
+- Startup errors: `Typeset.exe --ini` (no value) and `--ini` pointing into a missing folder each show one error box and
+  exit non-zero.
 - Tray: real left-click toggles the popup, icon looks right, icon is removed on exit, icon is re-added after an Explorer
   restart.
 

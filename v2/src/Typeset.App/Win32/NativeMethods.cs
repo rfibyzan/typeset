@@ -11,7 +11,6 @@ internal static unsafe partial class NativeMethods
     public const uint WM_MOUSEACTIVATE = 0x0021;
     public const uint WM_TIMER = 0x0113;
     public const uint WM_HOTKEY = 0x0312;
-    public const uint WM_PRINTCLIENT = 0x0318;
     public const uint WM_ACTIVATE = 0x0006;
     public const uint WM_CLOSE = 0x0010;
     public const uint WM_KEYDOWN = 0x0100;
@@ -23,6 +22,7 @@ internal static unsafe partial class NativeMethods
     public const uint WS_POPUP = 0x80000000;
     public const uint WS_EX_TOPMOST = 0x00000008;
     public const uint WS_EX_TOOLWINDOW = 0x00000080;
+    public const uint WS_EX_LAYERED = 0x00080000;
     public const uint WS_EX_NOACTIVATE = 0x08000000;
 
     public const int SW_HIDE = 0;
@@ -45,8 +45,8 @@ internal static unsafe partial class NativeMethods
     public const int SM_CXSMICON = 49;
     public const nint APP_ICON_RESOURCE = 32512;
 
-    public const uint AW_HIDE= 0x00010000;
-    public const uint AW_BLEND = 0x00080000;
+    public const uint LWA_ALPHA = 0x00000002;
+    public const uint MB_ICONERROR = 0x00000010;
 
     public const uint MOD_NOREPEAT = 0x4000;
     public const uint VK_LEFT = 0x25;
@@ -240,7 +240,10 @@ internal static unsafe partial class NativeMethods
     public static partial int SetWindowPos(nint hwnd, nint insertAfter, int x, int y, int width, int height, uint flags);
 
     [LibraryImport("user32.dll")]
-    public static partial int AnimateWindow(nint hwnd, uint time, uint flags);
+    public static partial int SetLayeredWindowAttributes(nint hwnd, uint colorKey, byte alpha, uint flags);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int MessageBoxW(nint hwnd, string text, string caption, uint type);
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial int SetWindowTextW(nint hwnd, string text);
@@ -366,6 +369,9 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport("kernel32.dll")]
     public static partial int SetProcessWorkingSetSize(nint process, nint minimum, nint maximum);
+
+    /// <summary>Hands the process's resident pages back to the OS. Called once after startup, after each toast fades out and when the popup hides.</summary>
+    public static void TrimWorkingSet() => SetProcessWorkingSetSize(GetCurrentProcess(), -1, -1);
 
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmSetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);
