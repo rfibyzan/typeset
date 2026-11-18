@@ -114,27 +114,9 @@ internal static unsafe class Toast
             DeleteObject(s_textFont);
 
         s_fontDpi = dpi;
-        s_dotFont = CreateFont(8, FW_NORMAL, "Segoe UI Symbol", dpi);
-        s_textFace ??= IsFontInstalled("Geist") ? "Geist" : "Segoe UI";
-        s_textFont = CreateFont(9, FW_SEMIBOLD, s_textFace, dpi);
-    }
-
-    private static nint CreateFont(int points, int weight, string face, uint dpi) =>
-        CreateFontW(-(int)Math.Round(points * dpi / 72.0), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
-            CLEARTYPE_QUALITY, 0, face);
-
-    /// <summary>GDI substitutes a missing face silently, so ask the DC which face it actually selected.</summary>
-    private static bool IsFontInstalled(string face)
-    {
-        nint font = CreateFont(9, FW_NORMAL, face, 96);
-        nint dc = GetDC(0);
-        nint old = SelectObject(dc, font);
-        char* buffer = stackalloc char[64];
-        int length = GetTextFaceW(dc, 64, buffer);
-        SelectObject(dc, old);
-        ReleaseDC(0, dc);
-        DeleteObject(font);
-        return length > 0 && new string(buffer).Equals(face, StringComparison.OrdinalIgnoreCase);
+        s_dotFont = Fonts.FromPoints(8, FW_NORMAL, "Segoe UI Symbol", dpi);
+        s_textFace ??= Fonts.IsInstalled("Geist") ? "Geist" : "Segoe UI";
+        s_textFont = Fonts.FromPoints(9, FW_SEMIBOLD, s_textFace, dpi);
     }
 
     private static SIZE Measure(nint font, string text)

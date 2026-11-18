@@ -12,6 +12,14 @@ internal static unsafe partial class NativeMethods
     public const uint WM_TIMER = 0x0113;
     public const uint WM_HOTKEY = 0x0312;
     public const uint WM_PRINTCLIENT = 0x0318;
+    public const uint WM_ACTIVATE = 0x0006;
+    public const uint WM_CLOSE = 0x0010;
+    public const uint WM_SETCURSOR = 0x0020;
+    public const uint WM_KEYDOWN = 0x0100;
+    public const uint WM_CHAR = 0x0102;
+    public const uint WM_LBUTTONDOWN = 0x0201;
+    public const uint WM_MOUSEWHEEL = 0x020A;
+    public const int WA_INACTIVE = 0;
 
     public const uint WS_POPUP = 0x80000000;
     public const uint WS_EX_TOPMOST = 0x00000008;
@@ -20,6 +28,7 @@ internal static unsafe partial class NativeMethods
 
     public const int SW_HIDE = 0;
     public const int SW_SHOWNOACTIVATE = 4;
+    public const int SW_SHOW = 5;
     public const uint SWP_NOACTIVATE = 0x0010;
     public const nint HWND_TOPMOST = -1;
     public const nint HWND_MESSAGE = -3;
@@ -31,6 +40,17 @@ internal static unsafe partial class NativeMethods
     public const uint MOD_NOREPEAT = 0x4000;
     public const uint VK_LEFT = 0x25;
     public const uint VK_RIGHT = 0x27;
+    public const int VK_BACK = 0x08;
+    public const int VK_RETURN = 0x0D;
+    public const int VK_CONTROL = 0x11;
+    public const int VK_MENU = 0x12;
+    public const int VK_ESCAPE = 0x1B;
+    public const int VK_UP = 0x26;
+    public const int VK_DOWN = 0x28;
+    public const int VK_LWIN = 0x5B;
+    public const int VK_RWIN = 0x5C;
+    public const uint INPUT_MOUSE = 0;
+    public const nint IDC_ARROW = 32512;
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const int MDT_EFFECTIVE_DPI = 0;
@@ -38,6 +58,8 @@ internal static unsafe partial class NativeMethods
 
     public const int TRANSPARENT = 1;
     public const uint DT_LEFT = 0x0000;
+    public const uint DT_CENTER = 0x0001;
+    public const uint DT_RIGHT = 0x0002;
     public const uint DT_VCENTER = 0x0004;
     public const uint DT_SINGLELINE = 0x0020;
     public const uint DT_NOPREFIX = 0x0800;
@@ -49,6 +71,11 @@ internal static unsafe partial class NativeMethods
 
     public const uint DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWCP_ROUND = 2;
+    public const uint DWMWA_BORDER_COLOR = 34;
+
+    public const uint SRCCOPY = 0x00CC0020;
+    public const int NULL_PEN = 8;
+    public const int PS_SOLID = 0;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct WNDCLASSEXW
@@ -121,8 +148,27 @@ internal static unsafe partial class NativeMethods
         public fixed byte rgbReserved[32];
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MOUSEINPUT
+    {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public nint dwExtraInfo;
+    }
+
+    /// <summary>INPUT with the mouse member of its union. That member is the largest, so the size matches the native struct.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct INPUT
+    {
+        public uint type;
+        public MOUSEINPUT mi;
+    }
+
     /// <summary>Registers a window class for this module. The class name is copied by Windows, so it need not stay pinned.</summary>
-    public static void RegisterWindowClass(string className, delegate* unmanaged<nint, uint, nint, nint, nint> wndProc)
+    public static void RegisterWindowClass(string className, delegate* unmanaged<nint, uint, nint, nint, nint> wndProc, nint cursor = 0)
     {
         fixed (char* name = className)
         {
@@ -131,6 +177,7 @@ internal static unsafe partial class NativeMethods
                 cbSize = (uint)sizeof(WNDCLASSEXW),
                 lpfnWndProc = wndProc,
                 hInstance = GetModuleHandleW(0),
+                hCursor = cursor,
                 lpszClassName = name,
             };
             if (RegisterClassExW(&wc) == 0)
@@ -245,6 +292,66 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport("gdi32.dll")]
     public static partial int GetTextExtentPoint32W(nint dc, char* text, int length, SIZE* size);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    public static partial int SetForegroundWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial int BringWindowToTop(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint SetFocus(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial int IsWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial uint GetWindowThreadProcessId(nint hwnd, uint* processId);
+
+    [LibraryImport("user32.dll")]
+    public static partial int AttachThreadInput(uint attach, uint attachTo, int doAttach);
+
+    [LibraryImport("user32.dll")]
+    public static partial uint SendInput(uint count, INPUT* inputs, int size);
+
+    [LibraryImport("user32.dll")]
+    public static partial short GetKeyState(int virtualKey);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint LoadCursorW(nint instance, nint cursorName);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial nint CreateCompatibleDC(nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial nint CreateCompatibleBitmap(nint dc, int width, int height);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int DeleteDC(nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int BitBlt(nint dest, int x, int y, int width, int height, nint source, int sourceX, int sourceY, uint rop);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial nint CreatePen(int style, int width, uint colorRef);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial nint GetStockObject(int index);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int RoundRect(nint dc, int left, int top, int right, int bottom, int ellipseWidth, int ellipseHeight);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial uint GetCurrentThreadId();
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GetCurrentProcess();
+
+    [LibraryImport("kernel32.dll")]
+    public static partial int SetProcessWorkingSetSize(nint process, nint minimum, nint maximum);
 
     [LibraryImport("dwmapi.dll")]
     public static partial int DwmSetWindowAttribute(nint hwnd, uint attribute, void* value, uint size);

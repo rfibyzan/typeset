@@ -23,7 +23,7 @@ internal static unsafe class Program
         store.EnsureDefaults();
 
         var actions = new TypesetActions(store, Toast.Show);
-        Action? onSwitcher = null; // Task 9 sets this to the switcher popup's Toggle.
+        var switcher = new SwitcherWindow(store);
         // Task 10 creates the tray icon here.
 
         var host = new HotkeyHost((shortcut, direction) =>
@@ -36,7 +36,7 @@ internal static unsafe class Program
                     case ShortcutId.CapTable: actions.Caption(CaptionKind.Table); break;
                     case ShortcutId.CapFig: actions.Caption(CaptionKind.Figure); break;
                     case ShortcutId.Heading: actions.CycleHeading(direction); break;
-                    case ShortcutId.Switcher: onSwitcher?.Invoke(); break;
+                    case ShortcutId.Switcher: switcher.Toggle(); break;
                 }
             }
             catch (Exception ex)
