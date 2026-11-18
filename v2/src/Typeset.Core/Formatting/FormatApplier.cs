@@ -1,0 +1,90 @@
+using System.Globalization;
+
+namespace Typeset.Core;
+
+public static class FormatApplier
+{
+    public static void ApplyPreset(IFormatTarget t, PresetConfig c)
+    {
+        Validate(c.Use, c.Size, c.Before, c.After);
+        var u = c.Use;
+        if (u.Contains("font")) t.FontName = c.Font;
+        if (u.Contains("size")) t.FontSize = Num(c.Size);
+        if (u.Contains("style")) Style(t, c.Style);
+        if (u.Contains("color")) t.FontColor = WordColor.FromHex(c.Color);
+        if (u.Contains("align")) t.Alignment = Align(c.Align, 0);
+        if (u.Contains("before")) t.SpaceBefore = Num(c.Before);
+        if (u.Contains("after")) t.SpaceAfter = Num(c.After);
+        if (u.Contains("spacing")) LineSpacing(t, c.Spacing);
+    }
+
+    public static void ApplyCaption(IFormatTarget t, CaptionConfig c, CaptionKind kind)
+    {
+        Validate(c.Use, c.Size, c.Before, c.After);
+        var u = c.Use;
+        if (u.Contains("font")) t.FontName = c.Font;
+        if (u.Contains("size")) t.FontSize = Num(c.Size);
+        if (u.Contains("color")) t.FontColor = WordColor.FromHex(c.Color);
+        if (u.Contains("align")) t.Alignment = Align(c.Align, kind == CaptionKind.Table ? 0 : 1);
+        if (u.Contains("before")) t.SpaceBefore = Num(c.Before);
+        if (u.Contains("after")) t.SpaceAfter = Num(c.After);
+        if (u.Contains("spacing")) LineSpacing(t, c.Spacing);
+        if (u.Contains("style")) Style(t, c.Style);
+    }
+
+    public static void ApplyHeading(IFormatTarget t, HeadingConfig c)
+    {
+        Validate(c.Use, c.Size, c.Before, c.After);
+        var u = c.Use;
+        if (u.Contains("font")) t.FontName = c.Font;
+        if (u.Contains("size")) t.FontSize = Num(c.Size);
+        if (u.Contains("style")) Style(t, c.Style);
+        if (u.Contains("color")) t.FontColor = WordColor.FromHex(c.Color);
+        if (u.Contains("align")) t.Alignment = Align(c.Align, 0);
+        if (u.Contains("spacing")) LineSpacing(t, c.Spacing);
+        if (u.Contains("before")) t.SpaceBefore = Num(c.Before);
+        if (u.Contains("after")) t.SpaceAfter = Num(c.After);
+    }
+
+    private static bool TryNum(string s, out float v) =>
+        float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+
+    private static float Num(string s) => TryNum(s, out var v) ? v : 0f;
+
+    private static void Validate(IReadOnlySet<string> use, string size, string before, string after)
+    {
+        if (use.Contains("size") && !TryNum(size, out _)) throw new InvalidPresetValueException("size");
+        if (use.Contains("before") && !TryNum(before, out _)) throw new InvalidPresetValueException("before");
+        if (use.Contains("after") && !TryNum(after, out _)) throw new InvalidPresetValueException("after");
+    }
+
+    private static void Style(IFormatTarget t, string style)
+    {
+        t.Bold = style.Contains('b', StringComparison.OrdinalIgnoreCase);
+        t.Italic = style.Contains('i', StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int Align(string a, int fallback) => a.ToLowerInvariant() switch
+    {
+        "left" => 0,
+        "center" => 1,
+        "right" => 2,
+        "justify" => 3,
+        _ => fallback,
+    };
+
+    /// <summary>Port of ApplyLineSpacing. Unparseable input is ignored (AHK wrapped it in try).</summary>
+    private static void LineSpacing(IFormatTarget t, string sp)
+    {
+        switch (sp)
+        {
+            case "1.0": t.LineSpacingRule = 0; break;
+            case "1.5": t.LineSpacingRule = 1; break;
+            case "2.0": t.LineSpacingRule = 2; break;
+            case "1.15": t.LineSpacingRule = 5; t.LineSpacing = 13.8f; break;
+            default:
+                if (TryNum(sp, out var v)) t.LineSpacing = v * 12;
+                break;
+        }
+    }
+}
