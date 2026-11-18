@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 
 namespace Typeset.Core;
 
@@ -43,7 +42,7 @@ public sealed record PresetConfig(string Font, string Size, string Spacing, stri
         }
         else
         {
-            if (T(6).StartsWith('#') || Regex.IsMatch(d[6], "^(Left|Center|Right|Justify)$", RegexOptions.IgnoreCase))
+            if (T(6).StartsWith('#') || ConfigText.IsAlign(d[6]))
             {
                 font = T(1); size = T(2); spacing = T(3); before = T(4); after = T(5);
                 color = T(6) != "" ? T(6) : "#000000";

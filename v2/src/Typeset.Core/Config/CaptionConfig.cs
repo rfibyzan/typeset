@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 
 namespace Typeset.Core;
 
@@ -37,7 +36,7 @@ public sealed record CaptionConfig(string Font, string Size, string Align, strin
             }
         }
 
-        if (d.Length >= 9 && Regex.IsMatch(T(7), "^[01]{8}$"))
+        if (d.Length >= 9 && ConfigText.IsBits(T(7), 8))
         {
             Common();
             Flags(T(7), 8);
@@ -46,14 +45,14 @@ public sealed record CaptionConfig(string Font, string Size, string Align, strin
             style = st is "b" or "i" or "bi" ? st : "none";
             return Build();
         }
-        if (d.Length >= 8 && Regex.IsMatch(T(7), "^[01]{7}$"))
+        if (d.Length >= 8 && ConfigText.IsBits(T(7), 7))
         {
             Common();
             Flags(T(7), 7);
             if (T(8) != "") spacing = T(8);
             return Build();
         }
-        if (d.Length >= 7 && Regex.IsMatch(T(7), "^[01]{6}$"))
+        if (d.Length >= 7 && ConfigText.IsBits(T(7), 6))
         {
             Common();
             Flags(T(7), 6);

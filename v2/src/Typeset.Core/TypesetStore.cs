@@ -119,7 +119,7 @@ public sealed class TypesetStore(IniFile ini)
         return v == "" ? def : v;
     }
 
-    public bool IsDarkTheme => ini.Read("Settings", "Theme", "dark") != "light";
+    public bool IsDarkTheme => !ini.Read("Settings", "Theme", "dark").Equals("light", StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyDictionary<string, DateTime> LastUsed()
     {

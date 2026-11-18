@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 
 namespace Typeset.Core;
 
@@ -16,7 +15,7 @@ public sealed record HeadingConfig(string Font, string Size, string Style, strin
 
         if (raw == "") return Build();
         var d = raw.Split('|');
-        if (d.Length < 9 || !Regex.IsMatch(d[8].Trim(), "^[01]{8}$")) return Build();
+        if (d.Length < 9 || !ConfigText.IsBits(d[8].Trim(), 8)) return Build();
         string fl = d[8].Trim();
         for (int i = 0; i < 8; i++)
         {

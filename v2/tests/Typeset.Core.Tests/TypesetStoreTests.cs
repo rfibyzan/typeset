@@ -2,19 +2,28 @@ using Typeset.Core;
 
 namespace Typeset.Core.Tests;
 
-public class TypesetStoreTests
+public class TypesetStoreTests : IDisposable
 {
     private static string Fixture =>
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "typeset-2026-11-18.ini");
 
-    private static string TempDir()
+    private readonly List<string> _dirs = [];
+
+    public void Dispose()
+    {
+        foreach (var d in _dirs)
+            try { Directory.Delete(d, true); } catch (IOException) { }
+    }
+
+    private string TempDir()
     {
         var d = Path.Combine(Path.GetTempPath(), $"typeset-{Guid.NewGuid():N}");
         Directory.CreateDirectory(d);
+        _dirs.Add(d);
         return d;
     }
 
-    private static (TypesetStore store, string path) FixtureStore()
+    private (TypesetStore store, string path) FixtureStore()
     {
         var p = Path.Combine(TempDir(), "typeset.ini");
         File.Copy(Fixture, p);
@@ -74,6 +83,14 @@ public class TypesetStoreTests
         var (s, p) = FixtureStore();
         new IniFile(p).Write("Settings", "ActivePreset", "TP");
         Assert.Equal("TP", s.ActivePreset);
+    }
+
+    [Fact]
+    public void IsDarkTheme_ComparesCaseInsensitively()
+    {
+        var (s, p) = FixtureStore();
+        new IniFile(p).Write("Settings", "Theme", "Light");
+        Assert.False(s.IsDarkTheme);
     }
 
     [Fact]
