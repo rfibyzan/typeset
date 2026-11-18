@@ -14,7 +14,6 @@ internal static unsafe partial class NativeMethods
     public const uint WM_PRINTCLIENT = 0x0318;
     public const uint WM_ACTIVATE = 0x0006;
     public const uint WM_CLOSE = 0x0010;
-    public const uint WM_SETCURSOR = 0x0020;
     public const uint WM_KEYDOWN = 0x0100;
     public const uint WM_CHAR = 0x0102;
     public const uint WM_LBUTTONDOWN = 0x0201;
@@ -319,6 +318,9 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport("user32.dll")]
     public static partial short GetKeyState(int virtualKey);
+
+    [LibraryImport("user32.dll")]
+    public static partial short GetAsyncKeyState(int virtualKey);
 
     [LibraryImport("user32.dll")]
     public static partial nint LoadCursorW(nint instance, nint cursorName);

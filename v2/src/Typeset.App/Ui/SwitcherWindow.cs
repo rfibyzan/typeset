@@ -144,6 +144,13 @@ internal sealed unsafe class SwitcherWindow
         {
             _showing = false;
         }
+
+        // A popup without focus would leave the letters going to Word, so it must never stay up inactive.
+        if (_visible && GetForegroundWindow() != _hwnd)
+        {
+            Hide(restoreFocus: false);
+            Toast.Show("Could not open the preset popup. Try again.", ToastKind.Info);
+        }
     }
 
     /// <summary>
@@ -254,7 +261,15 @@ internal sealed unsafe class SwitcherWindow
 
     /// <summary>Letters stay with Windows while Win, Ctrl or Alt is down, so Win+S and the like never pick a preset.</summary>
     private static bool IsCommandModifierDown() =>
-        GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0 || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0;
+        IsDown(VK_LWIN) || IsDown(VK_RWIN) || IsDown(VK_CONTROL) || IsDown(VK_MENU);
+
+    private static bool IsWinDown() => IsDown(VK_LWIN) || IsDown(VK_RWIN);
+
+    /// <summary>
+    /// GetKeyState alone can miss a key pressed before the popup took focus (the Win press of the hotkey was queued
+    /// to another thread), so the physical state is checked too.
+    /// </summary>
+    private static bool IsDown(int key) => GetKeyState(key) < 0 || GetAsyncKeyState(key) < 0;
 
     private void OnKeyDown(int key)
     {
@@ -299,7 +314,7 @@ internal sealed unsafe class SwitcherWindow
     private void OnChar(char c)
     {
         // Control characters (Enter, Esc, Backspace, Ctrl+letter) are handled as keys or ignored.
-        if (c < ' ' || c == '\x7F' || GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0)
+        if (c < ' ' || c == '\x7F' || IsWinDown())
             return;
         if (!_searching)
         {
@@ -362,24 +377,30 @@ internal sealed unsafe class SwitcherWindow
         nint bitmap = CreateCompatibleBitmap(target, _width, _height);
         nint oldBitmap = SelectObject(dc, bitmap);
         nint oldFont = SelectObject(dc, _textFont);
-        SetBkMode(dc, TRANSPARENT);
+        try
+        {
+            SetBkMode(dc, TRANSPARENT);
 
-        Palette p = _palette;
-        Fill(dc, new RECT { Right = _width, Bottom = _height }, p.Panel);
+            Palette p = _palette;
+            Fill(dc, new RECT { Right = _width, Bottom = _height }, p.Panel);
 
-        PaintHeader(dc, p);
-        PaintRows(dc, p);
+            PaintHeader(dc, p);
+            PaintRows(dc, p);
 
-        int footerTop = _height - Scale(FooterHeight);
-        Fill(dc, new RECT { Top = footerTop, Right = _width, Bottom = footerTop + Math.Max(1, Scale(1)) }, p.Border);
-        DrawText(dc, _smallFont, p.Muted, FooterText,
-            new RECT { Left = Scale(14), Top = footerTop, Right = _width - Scale(14), Bottom = _height }, DT_LEFT);
+            int footerTop = _height - Scale(FooterHeight);
+            Fill(dc, new RECT { Top = footerTop, Right = _width, Bottom = footerTop + Math.Max(1, Scale(1)) }, p.Border);
+            DrawText(dc, _smallFont, p.Muted, FooterText,
+                new RECT { Left = Scale(14), Top = footerTop, Right = _width - Scale(14), Bottom = _height }, DT_LEFT);
 
-        BitBlt(target, 0, 0, _width, _height, dc, 0, 0, SRCCOPY);
-        SelectObject(dc, oldFont);
-        SelectObject(dc, oldBitmap);
-        DeleteObject(bitmap);
-        DeleteDC(dc);
+            BitBlt(target, 0, 0, _width, _height, dc, 0, 0, SRCCOPY);
+        }
+        finally
+        {
+            SelectObject(dc, oldFont);
+            SelectObject(dc, oldBitmap);
+            DeleteObject(bitmap);
+            DeleteDC(dc);
+        }
     }
 
     private void PaintHeader(nint dc, Palette p)
@@ -546,9 +567,15 @@ internal sealed unsafe class SwitcherWindow
             case WM_PAINT:
                 PAINTSTRUCT ps;
                 nint dc = BeginPaint(_hwnd, &ps);
-                if (_width > 0)
-                    Paint(dc);
-                EndPaint(_hwnd, &ps);
+                try
+                {
+                    if (_width > 0)
+                        Paint(dc);
+                }
+                finally
+                {
+                    EndPaint(_hwnd, &ps);
+                }
                 return 0;
             case WM_ERASEBKGND:
                 return 1;
@@ -589,8 +616,15 @@ internal sealed unsafe class SwitcherWindow
         catch (Exception ex)
         {
             // An exception escaping an UnmanagedCallersOnly window procedure would end the process.
-            window.Hide(restoreFocus: true);
-            Toast.Show("Failed: " + ex.Message, ToastKind.Error);
+            try
+            {
+                window.Hide(restoreFocus: true);
+                Toast.Show("Failed: " + ex.Message, ToastKind.Error);
+            }
+            catch (Exception)
+            {
+                // Nothing may escape this frame; the popup is best left as it is.
+            }
             return 0;
         }
     }
