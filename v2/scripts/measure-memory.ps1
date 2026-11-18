@@ -94,8 +94,12 @@ $f.Add_Shown({ $f.Activate() })
     $idleMB = $app.WorkingSet64 / 1MB
     'Idle working set (10 s after start): {0:N2} MB' -f $idleMB
 
-    # Bring the host window to the front (an Alt tap lifts the foreground lock), then verify before any hotkey.
-    [Kb]::Tap($VK_ALT); [void][Kb]::SetForegroundWindow($hostProc.MainWindowHandle)
+    # Bring the host window to the front, then verify before any hotkey.
+    [void][Kb]::SetForegroundWindow($hostProc.MainWindowHandle)
+    if (-not (Wait-Foreground $hostPid 1500)) {
+        # F24 does nothing in Word or browsers; it lifts the foreground lock. Never Alt (toggles Word KeyTips).
+        [Kb]::Tap(0x87); [void][Kb]::SetForegroundWindow($hostProc.MainWindowHandle)
+    }
     if (-not (Wait-Foreground $hostPid 3000)) { throw 'Could not bring the host window to the foreground; no key was sent.' }
 
     for ($i = 1; $i -le $Cycles; $i++) {
@@ -121,7 +125,7 @@ $f.Add_Shown({ $f.Activate() })
     if (-not $pass) { $script:exitCode = 1 }
 }
 catch {
-    Write-Error $_
+    [Console]::Error.WriteLine("$_")
     $script:exitCode = 2
 }
 finally {

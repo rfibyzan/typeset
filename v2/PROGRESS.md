@@ -67,7 +67,7 @@ Also pending, collected during review:
   `TreatWarningsAsErrors=true`, which turns that warning into a publish error, so `publish.ps1` passes
   `-p:TreatWarningsAsErrors=false` and fails itself on any other warning or error line.
 - AOT publish needs `vswhere` on PATH; `publish.ps1` prepends the Visual Studio Installer folder for its own process.
-- `v2/publish/` also contains `.pdb` files (gitignored); `Typeset.exe` is the only file needed.
+- `publish.ps1` sets `DebugType=none`, so `v2/publish/` holds only `Typeset.exe`.
 
 ---
 

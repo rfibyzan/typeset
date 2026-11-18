@@ -12,13 +12,19 @@ Get-Process Typeset -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (
 
 # Directory.Build.props turns warnings into errors, which also promotes the one known, accepted ILCompiler-pin warning
 # (Directory.Build.targets pins 8.0.34 for GHSA-p3jp-9v83-76w9). So run with warnings as warnings and fail on any other.
-$known = "Delete explicit 'Microsoft.DotNet.ILCompiler' package reference"
-$log = dotnet publish (Join-Path $v2 'src\Typeset.App') -c Release -r win-x64 -o $out -p:TreatWarningsAsErrors=false 2>&1 | ForEach-Object { "$_" }
+if (Test-Path $out) { Remove-Item (Join-Path $out '*') -Recurse -Force }
+$known ="Delete explicit 'Microsoft.DotNet.ILCompiler' package reference"
+$prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+$log = dotnet publish (Join-Path $v2 'src\Typeset.App') -c Release -r win-x64 -o $out -p:TreatWarningsAsErrors=false -p:DebugType=none 2>&1 | ForEach-Object { "$_" }
+$code = $LASTEXITCODE; $ErrorActionPreference = $prevEap
 $log | ForEach-Object { $_ }
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
-$bad = $log | Where-Object { $_ -match ': (warning|error) ' } | Where-Object { $_ -notlike "*$known*" } | Sort-Object -Unique
+if ($code -ne 0) { throw "dotnet publish failed ($code)" }
+# The pin warning has no code (it prints "warning :"), so WarningsNotAsErrors cannot target it. ILC lines read "... analysis warning IL3050: ...", so match any warning/error word.
+$bad = $log | Where-Object { $_ -match '\b(warning|error)\b' } | Where-Object { $_ -notlike "*$known*" } | Sort-Object -Unique
 if ($bad) { throw ("Unexpected warnings:`n" + ($bad -join "`n")) }
 
+# The linker's native .pdb is not governed by DebugType; the shipped artifact is the exe alone.
+Get-ChildItem $out -Filter *.pdb | Remove-Item -Force
 $exe = Join-Path $out 'Typeset.exe'
 if (-not (Test-Path $exe)) { throw "Typeset.exe missing from $out" }
 '{0}: {1:N2} MB' -f $exe, ((Get-Item $exe).Length / 1MB)
