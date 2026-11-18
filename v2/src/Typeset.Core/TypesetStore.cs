@@ -121,6 +121,24 @@ public sealed class TypesetStore(IniFile ini)
 
     public bool IsDarkTheme => !ini.Read("Settings", "Theme", "dark").Equals("light", StringComparison.OrdinalIgnoreCase);
 
+    public IReadOnlyDictionary<string, char> ReadPresetKeys()
+    {
+        var result = new Dictionary<string, char>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (k, v) in ini.ReadSection("PresetKeys"))
+            if (v.Length > 0) result[k] = char.ToUpperInvariant(v[0]);
+        return result;
+    }
+
+    public void WritePresetKey(string preset, char key) =>
+        ini.Write("PresetKeys", preset, char.ToUpperInvariant(key).ToString());
+
+    public IReadOnlyDictionary<string, char> ResolveAndPersistKeys()
+    {
+        var keys = PresetKeys.Resolve(PresetNames(), ReadPresetKeys(), out var added);
+        foreach (var (name, c) in added) WritePresetKey(name, c);
+        return keys;
+    }
+
     public IReadOnlyDictionary<string, DateTime> LastUsed()
     {
         var result = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
