@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Fixtures/typeset-2026-11-18.ini" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\Typeset.Core\Typeset.Core.csproj" />
   </ItemGroup>
 
