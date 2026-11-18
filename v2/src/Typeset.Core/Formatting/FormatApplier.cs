@@ -47,7 +47,7 @@ public static class FormatApplier
     }
 
     private static bool TryNum(string s, out float v) =>
-        float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+        float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && float.IsFinite(v);
 
     private static float Num(string s) => TryNum(s, out var v) ? v : 0f;
 
@@ -76,15 +76,12 @@ public static class FormatApplier
     /// <summary>Port of ApplyLineSpacing. Unparseable input is ignored (AHK wrapped it in try).</summary>
     private static void LineSpacing(IFormatTarget t, string sp)
     {
-        switch (sp)
-        {
-            case "1.0": t.LineSpacingRule = 0; break;
-            case "1.5": t.LineSpacingRule = 1; break;
-            case "2.0": t.LineSpacingRule = 2; break;
-            case "1.15": t.LineSpacingRule = 5; t.LineSpacing = 13.8f; break;
-            default:
-                if (TryNum(sp, out var v)) t.LineSpacing = v * 12;
-                break;
-        }
+        if (!TryNum(sp, out var v)) return;
+        // AHK v2 switch compares numeric-looking strings numerically, so "1" and "1.00" hit the same case.
+        if (v == 1.0f) t.LineSpacingRule = 0;
+        else if (v == 1.5f) t.LineSpacingRule = 1;
+        else if (v == 2.0f) t.LineSpacingRule = 2;
+        else if (v == 1.15f) { t.LineSpacingRule = 5; t.LineSpacing = 13.8f; }
+        else t.LineSpacing = v * 12;
     }
 }

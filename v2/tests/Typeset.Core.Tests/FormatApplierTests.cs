@@ -43,6 +43,11 @@ public class FormatApplierTests
         Assert.Equal([("LineSpacingRule", (object)5), ("LineSpacing", (object)13.8f)], Spacing("1.15").Calls);
         Assert.Equal([("LineSpacing", (object)36f)], Spacing("3").Calls);
         Assert.Empty(Spacing("abc").Calls);
+        Assert.Equal([("LineSpacingRule", (object)0)], Spacing("1").Calls);
+        Assert.Equal([("LineSpacingRule", (object)1)], Spacing("1.50").Calls);
+        Assert.Equal([("LineSpacingRule", (object)2)], Spacing("2").Calls);
+        Assert.Equal([("LineSpacingRule", (object)5), ("LineSpacing", (object)13.8f)], Spacing("1.150").Calls);
+        Assert.Empty(Spacing("NaN").Calls);
     }
 
     [Theory]
@@ -130,6 +135,17 @@ public class FormatApplierTests
             after: field == "after" ? "1,5" : "0");
         var ex = Assert.Throws<InvalidPresetValueException>(() => FormatApplier.ApplyPreset(t, c));
         Assert.Equal(field, ex.Field);
+        Assert.Empty(t.Calls);
+    }
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    public void NonFinite_Rejected(string bad)
+    {
+        var t = new RecordingTarget();
+        var ex = Assert.Throws<InvalidPresetValueException>(() => FormatApplier.ApplyPreset(t, Preset(size: bad)));
+        Assert.Equal("size", ex.Field);
         Assert.Empty(t.Calls);
     }
 
