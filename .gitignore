@@ -2,3 +2,5 @@ typeset.ini
 release/*.zip
 release/Typeset-*/
 Typeset.exe
+.worktrees/
+.superpowers/
