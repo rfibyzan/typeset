@@ -24,7 +24,7 @@ internal static unsafe class Program
 
         var actions = new TypesetActions(store, Toast.Show);
         var switcher = new SwitcherWindow(store);
-        // Task 10 creates the tray icon here.
+        using var tray = new TrayIcon(() => switcher.Toggle(), () => PostQuitMessage(0));
 
         var host = new HotkeyHost((shortcut, direction) =>
         {

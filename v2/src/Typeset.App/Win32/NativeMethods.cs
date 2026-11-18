@@ -33,7 +33,19 @@ internal static unsafe partial class NativeMethods
     public const nint HWND_MESSAGE = -3;
     public const nint MA_NOACTIVATE = 3;
 
-    public const uint AW_HIDE = 0x00010000;
+    public const uint WM_NULL = 0x0000;
+    public const uint WM_APP = 0x8000;
+    public const uint WM_LBUTTONUP = 0x0202;
+    public const uint WM_RBUTTONUP = 0x0205;
+    public const uint MF_STRING = 0x0000;
+    public const uint TPM_RIGHTBUTTON = 0x0002;
+    public const uint TPM_BOTTOMALIGN = 0x0020;
+    public const uint TPM_RETURNCMD = 0x0100;
+    public const uint IMAGE_ICON = 1;
+    public const int SM_CXSMICON = 49;
+    public const nint APP_ICON_RESOURCE = 32512;
+
+    public const uint AW_HIDE= 0x00010000;
     public const uint AW_BLEND = 0x00080000;
 
     public const uint MOD_NOREPEAT = 0x4000;
@@ -360,4 +372,60 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport("shcore.dll")]
     public static partial int GetDpiForMonitor(nint monitor, int dpiType, uint* dpiX, uint* dpiY);
+
+    [LibraryImport("user32.dll")]
+    public static partial void PostQuitMessage(int exitCode);
+
+    [LibraryImport("user32.dll")]
+    public static partial int PostMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    public static partial int DestroyWindow(nint hwnd);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint RegisterWindowMessageW(string name);
+
+    [LibraryImport("user32.dll")]
+    public static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint LoadImageW(nint instance, nint name, uint type, int width, int height, uint flags);
+
+    [LibraryImport("user32.dll")]
+    public static partial int DestroyIcon(nint icon);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint CreatePopupMenu();
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int AppendMenuW(nint menu, uint flags, nuint id, string text);
+
+    [LibraryImport("user32.dll")]
+    public static partial int DestroyMenu(nint menu);
+
+    [LibraryImport("user32.dll")]
+    public static partial int TrackPopupMenu(nint menu, uint flags, int x, int y, int reserved, nint hwnd, RECT* rect);
+
+    [LibraryImport("shell32.dll")]
+    public static partial int Shell_NotifyIconW(uint message, NOTIFYICONDATAW* data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NOTIFYICONDATAW
+    {
+        public uint cbSize;
+        public nint hWnd;
+        public uint uID;
+        public uint uFlags;
+        public uint uCallbackMessage;
+        public nint hIcon;
+        public fixed char szTip[128];
+        public uint dwState;
+        public uint dwStateMask;
+        public fixed char szInfo[256];
+        public uint uTimeoutOrVersion;
+        public fixed char szInfoTitle[64];
+        public uint dwInfoFlags;
+        public Guid guidItem;
+        public nint hBalloonIcon;
+    }
 }
