@@ -1,6 +1,6 @@
 # Typeset v2: Progress Handoff
 
-Snapshot taken 2026-11-18, after Task 11 (publish and memory gate) and the final-review fixes.
+Snapshot taken 2026-11-29, after Plan 2 (native Settings window), Task 12 (publish and memory gate).
 
 | | |
 |---|---|
@@ -11,18 +11,24 @@ Snapshot taken 2026-11-18, after Task 11 (publish and memory gate) and the final
 
 Goal: replace the AutoHotkey Typeset 1.0.17 with a native exe that idles under **15 MB**.
 
+**Plan 2 (done):** native Settings window with preset bar (new, rename, delete), Body Text (popup-letter row, preview), Caption & Heading, font list, color picker with eyedropper, and a Settings page (shortcut recorder, theme, Always on Top, JSON export/import, reset). Tray left click and the Menu shortcut open Settings. Settings opens at startup unless `--tray`. Toasts go in-window only while Settings is the foreground window.
+
+**Plan 3 still covers:** auto-update (Update Available card, rail dot, changelog link), Geist font registration, cleanup of old WebView files, release 2.0.0.
+
 ---
 
 ## 1. Measured numbers
 
-Published NativeAOT binary, this machine, 2026-11-18.
+Published NativeAOT binary, this machine, 2026-11-29. Memory runs use `--tray` (Settings not opened at startup).
 
 | Check | Result | Budget |
 |---|---:|---|
-| `Typeset.exe` size | 1.89 MB (1,984,000 bytes) | |
+| `Typeset.exe` size | 2.34 MB (2,457,600 bytes) | |
 | Publish warnings | 1 known (see section 3), no AOT/trim warnings | none other |
-| Idle working set, 10 s after start, popup never shown | 0.21 MB (1 run, after the startup trim) | < 15 MB |
-| Working set after 5 popup open/Esc cycles + 5 s | 1.34 MB | < 15 MB |
+| Idle working set, 10 s after start, popup never shown | 0.21 to 0.22 MB (2 runs, after the startup trim) | < 15 MB |
+| Working set after 5 popup open/Esc cycles + 5 s | 1.66 to 1.67 MB (2 runs) | < 15 MB |
+| Working set while Settings is open (2 s after opening) | 10.07 to 10.08 MB (2 runs), informational | none |
+| Working set after Settings open, close, + 5 s | 1.84 to 1.89 MB (2 runs) | < 15 MB |
 | Working set after a Word action (format, caption, heading) + toast | human check pending | < 15 MB |
 
 Before the startup trim, idle was 14.10, 13.41 and 13.40 MB (3 runs), about 1 MB under the budget.
@@ -63,10 +69,27 @@ Also pending, collected during review:
   hotkey pressed during a fade opens the popup without delay.
 - Startup errors: `Typeset.exe --ini` (no value) and `--ini` pointing into a missing folder each show one error box and
   exit non-zero.
-- Tray: real left-click toggles the popup, icon looks right, icon is removed on exit, icon is re-added after an Explorer
+- Tray: real left-click opens Settings (Plan 2; it toggled the popup before), icon looks right, icon is removed on exit, icon is re-added after an Explorer
   restart.
 
 ---
+
+Plan 2 (Settings window), all **human check pending**:
+
+- Real Word formatting through edited presets: Ctrl+Shift+F, Ctrl+Shift+T, Ctrl+Shift+G, Ctrl+Alt+Arrow.
+- Typeset AHK 1.0.17 opens an INI saved by v2 and shows the same values.
+- Import a backup exported by 1.0.17.
+- DPI 125% or more, and a second monitor with a different DPI (WM_DPICHANGED: fonts, layout, EDIT font rescale).
+- Drag by the header (refused over the badge and window buttons), minimize, restore from the taskbar, taskbar right-click Close window (goes through the confirm prompt when dirty).
+- Alt+F4 during shortcut recording: window stays open, recording ends, shortcuts re-register.
+- Real Ctrl+S when dirty (synthetic input cannot set the Ctrl key state), including a font typed by hand and committed.
+- Hover visuals and hand cursor over the rail, badge, window buttons, dirty-bar buttons; cross cursor over the color wheel.
+- Badge click opens the popup; picking a letter while Settings is open shows "Active preset: X" in-window and updates the badge.
+- Menu shortcut (Win+Shift+X) opens and restores Settings (only when AHK does not hold it). `Typeset.exe --tray` starts without the window.
+- Color picker: real drag outside the window, eyedropper over other apps; wheel pick math follows the HTML, so the centre picks mid grey.
+- Font list may extend 10 px past the field edge (min width 190, as in the CSS). Hex field uses the Body font, not mono.
+- Shortcut recorder: keys held by another app or Windows-reserved Win+letter cannot be recorded; Reset toast with "Shortcuts in use"; Heading atomic rollback and the dirty-session Import/Reset confirm were reviewed in code only.
+- Preview paper does not apply Use for font/size/color/align (1.0.17 does not either).
 
 ## 3. Known issues
 
@@ -88,3 +111,4 @@ powershell -File v2\scripts\measure-memory.ps1
 
 - Do not run `measure-memory.ps1` with a window you care about focused in the first seconds: it takes the foreground
   with its own window and presses `Ctrl+Alt+Shift+F11` and `Esc` only while that window or the popup is foreground.
+- `measure-memory.ps1` starts the app with `--tray`, and its Settings phase sends the Menu combo (`Ctrl+Alt+Shift+F10`) only while its own window is foreground. It then finds the window by class `Typeset.v2.Settings` (owned by its own process) and posts `WM_CLOSE`.

@@ -1,4 +1,5 @@
-# Memory gate for the published Typeset.exe: idle working set, then after 5 popup open/close cycles. Both must be < 15 MB.
+# Memory gate for the published Typeset.exe: idle working set, after 5 popup open/close cycles, and after one Settings
+# open/close cycle. All three must be < 15 MB. The working set while Settings is open is reported only.
 #
 # Safety: the machine is in use (Word, browser). The script
 #   - works on a temp INI copy whose shortcuts are all remapped to Ctrl+Alt+Shift+F-keys, so it neither collides with
@@ -22,7 +23,15 @@ public static class Kb {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+    [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     public const uint UP = 2;
+    public static IntPtr FindOwned(string cls, uint pid) {
+        IntPtr h = FindWindowW(cls, null);
+        if (h == IntPtr.Zero) return IntPtr.Zero;
+        uint p; GetWindowThreadProcessId(h, out p);
+        return p == pid ? h : IntPtr.Zero;
+    }
     public static uint ForegroundPid() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p; }
     public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, UP, UIntPtr.Zero); }
     public static void Chord(byte[] mods, byte vk) {
@@ -33,7 +42,7 @@ public static class Kb {
 }
 '@
 
-$VK_CTRL = 0x11; $VK_SHIFT = 0x10; $VK_ALT = 0x12; $VK_F11 = 0x7A; $VK_ESC = 0x1B
+$VK_CTRL = 0x11; $VK_SHIFT = 0x10; $VK_ALT = 0x12; $VK_F10 = 0x79; $VK_F11 = 0x7A; $VK_ESC = 0x1B
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('typeset-mem-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $tmp | Out-Null
@@ -58,7 +67,7 @@ try {
     # Temp INI: same content as the fixture (UTF-16 LE with BOM) but every shortcut on an obscure combo.
     $text = [IO.File]::ReadAllText($Fixture, [Text.Encoding]::Unicode)
     $map = [ordered]@{ Format = 'Ctrl+Alt+Shift+F7'; CapTable = 'Ctrl+Alt+Shift+F8'; CapFig = 'Ctrl+Alt+Shift+F9';
-                       Heading = 'Ctrl+Alt+Shift'; Menu = 'Ctrl+Alt+Shift+F10'; Switcher = 'Ctrl+Alt+Shift+F11' }
+                       Heading = 'Ctrl+Alt+Shift+F6';Menu = 'Ctrl+Alt+Shift+F10'; Switcher = 'Ctrl+Alt+Shift+F11' }
     foreach ($k in $map.Keys) {
         $pattern = '(?m)^' + $k + '=.*$'
         if ($text -notmatch $pattern) { throw "Fixture has no $k= line" }
@@ -86,7 +95,7 @@ $f.Add_Shown({ $f.Activate() })
     if ($hostProc.MainWindowTitle -notlike 'Typeset memory*') { throw 'Host window did not appear.' }
     $hostPid = $hostProc.Id
 
-    $app = Start-Process $Exe -ArgumentList '--ini', "`"$ini`"" -PassThru
+    $app = Start-Process $Exe -ArgumentList '--tray', '--ini',"`"$ini`"" -PassThru
     Start-Sleep -Seconds 10
     if ($app.HasExited) { throw "Typeset exited early with code $($app.ExitCode)." }
 
@@ -119,7 +128,23 @@ $f.Add_Shown({ $f.Activate() })
     $afterMB = $app.WorkingSet64 / 1MB
     'After {0} popup cycles + 5 s: {1:N2} MB' -f $Cycles, $afterMB
 
-    $pass = ($idleMB -lt $LimitMB) -and ($afterMB -lt $LimitMB)
+    # Settings cycle: Menu combo opens it, 2 s, WM_CLOSE to its window (class Typeset.v2.Settings), 5 s, measure.
+    Require-Foreground $hostPid 'the test host window'
+    [Kb]::Chord([byte[]]@($VK_CTRL, $VK_ALT, $VK_SHIFT), $VK_F10)
+    Start-Sleep -Seconds 2
+    $settings = [Kb]::FindOwned('Typeset.v2.Settings', [uint32]$app.Id)
+    if ($settings -eq [IntPtr]::Zero) { throw 'Aborted: Settings window did not open. WM_CLOSE was not sent.' }
+    $app.Refresh()
+    $openMB = $app.WorkingSet64 / 1MB
+    'While Settings is open (informational): {0:N2} MB' -f $openMB
+    [void][Kb]::PostMessageW($settings, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+    Start-Sleep -Seconds 5
+    if ([Kb]::FindOwned('Typeset.v2.Settings', [uint32]$app.Id) -ne [IntPtr]::Zero) { throw 'Settings window did not close.' }
+    $app.Refresh()
+    $settingsMB = $app.WorkingSet64 / 1MB
+    'After Settings open/close + 5 s: {0:N2} MB' -f $settingsMB
+
+    $pass = ($idleMB -lt $LimitMB) -and ($afterMB -lt $LimitMB) -and ($settingsMB -lt $LimitMB)
     $verdict = if ($pass) { 'PASS' } else { 'FAIL' }
     '{0}: limit {1} MB' -f $verdict, $LimitMB
     if (-not $pass) { $script:exitCode = 1 }
