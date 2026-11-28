@@ -21,6 +21,7 @@ internal sealed unsafe class HotkeyHost
         (4, ShortcutId.CapFig, 0),
         (5, ShortcutId.Heading, +1),
         (6, ShortcutId.Heading, -1),
+        (7, ShortcutId.Menu, 0),
     ];
 
     private static HotkeyHost? s_instance;
@@ -42,7 +43,7 @@ internal sealed unsafe class HotkeyHost
         s_instance = this;
     }
 
-    /// <summary>Registers every shortcut Typeset v2 owns (Menu is not one yet). Returns the display strings that failed.</summary>
+    /// <summary>Registers every shortcut Typeset v2 owns. Returns the display strings that failed.</summary>
     public IReadOnlyList<string> RegisterAll(TypesetStore store)
     {
         foreach (int id in _registered)

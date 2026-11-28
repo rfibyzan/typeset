@@ -1,0 +1,58 @@
+namespace Typeset.App.Ui.Settings;
+
+/// <summary>
+/// One page of the Settings window (Body Text, Caption &amp; Heading, Settings). Pages are created when the window is
+/// created and disposed when it is destroyed; a page that owns <see cref="TextBox"/>es disposes them in Dispose.
+/// </summary>
+internal interface ISettingsPage : IDisposable
+{
+    /// <summary>
+    /// Paints the page. The canvas origin is the top-left of the page area, already shifted by the scroll offset, and
+    /// output is clipped to the visible viewport; <see cref="Canvas.Width"/> is the page width. <paramref name="top"/>
+    /// is the first y to paint at (0 today). Returns the y just below the last thing painted, which is the content
+    /// height the window scrolls by. Read <c>window.Session.Draft</c> here every time; never keep a Draft reference.
+    /// </summary>
+    int Paint(Canvas c, int top);
+
+    /// <summary>
+    /// A key the window did not use itself (WM_KEYDOWN on the window, not inside an EDIT). Esc comes here before the
+    /// window reverts, so a page closes its own open state (recording, an inline list) first. True when consumed.
+    /// </summary>
+    bool OnKey(int vk);
+
+    /// <summary>The page became the visible page (true) or another page did (false). Hide owned EDITs on false.</summary>
+    void OnActivated(bool active);
+
+    /// <summary>The session's Draft was replaced (activation reload, revert, save, preset switch). Refresh EDIT text from it.</summary>
+    void OnSessionChanged();
+}
+
+/// <summary>
+/// A modal layer drawn over everything (the confirm prompt; later the color palette and font list). The window
+/// clears every target recorded before <see cref="Paint"/>, so only the popover's own targets are live.
+/// </summary>
+internal interface ISettingsPopover
+{
+    /// <summary>Paints in window client coordinates (canvas origin 0,0, no clip).</summary>
+    void Paint(Canvas c);
+
+    /// <summary>A click that hit none of the popover's targets.</summary>
+    void OnOutsideClick();
+
+    /// <summary>Esc while the popover is open. Usually closes it through <see cref="SettingsWindow.ClosePopover"/>.</summary>
+    void OnEscape();
+}
+
+/// <summary>A page that only shows its title and subtitle. Tasks 8 to 11 replace each one.</summary>
+internal sealed class PlaceholderPage(string title, string subtitle) : ISettingsPage
+{
+    public int Paint(Canvas c, int top) => c.PageTitle(top, title, subtitle);
+
+    public bool OnKey(int vk) => false;
+
+    public void OnActivated(bool active) { }
+
+    public void OnSessionChanged() { }
+
+    public void Dispose() { }
+}

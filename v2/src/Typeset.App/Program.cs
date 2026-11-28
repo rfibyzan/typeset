@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Typeset.App.Ui;
+using Typeset.App.Ui.Settings;
 using Typeset.App.Word;
 using Typeset.Core;
 using static Typeset.App.Win32.NativeMethods;
@@ -20,7 +21,8 @@ internal static unsafe class Program
                 ShowError("--ini needs a file path, for example:\n\nTypeset.exe --ini \"C:\\Folder\\typeset.ini\"");
                 return 2;
             }
-            return Run(iniPath);
+            bool trayOnly = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
+            return Run(iniPath, trayOnly);
         }
         catch (Exception ex)
         {
@@ -29,7 +31,8 @@ internal static unsafe class Program
         }
     }
 
-    private static int Run(string iniPath)
+    /// <param name="trayOnly"><c>--tray</c>: start in the notification area without opening Settings.</param>
+    private static int Run(string iniPath, bool trayOnly)
     {
         ComNative.EnsureSta();
 
@@ -42,9 +45,18 @@ internal static unsafe class Program
         var store = new TypesetStore(new IniFile(iniPath));
         store.EnsureDefaults();
 
-        var actions = new TypesetActions(store, Toast.Show);
-        var switcher = new SwitcherWindow(store);
-        using var tray = new TrayIcon(() => switcher.Toggle(), () => PostQuitMessage(0));
+        // Messages show in the Settings window while it is on screen, else as the desktop toast.
+        SettingsWindow? settings = null;
+        void ShowToast(string text, ToastKind kind)
+        {
+            if (settings is { IsOpenAndVisible: true })
+                settings.ShowToast(text, kind);
+            else
+                Toast.Show(text, kind);
+        }
+
+        var actions = new TypesetActions(store, ShowToast);
+        var switcher = new SwitcherWindow(store, ShowToast, name => settings?.OnExternalActivate(name));
 
         var host = new HotkeyHost((shortcut, direction) =>
         {
@@ -57,18 +69,26 @@ internal static unsafe class Program
                     case ShortcutId.CapFig: actions.Caption(CaptionKind.Figure); break;
                     case ShortcutId.Heading: actions.CycleHeading(direction); break;
                     case ShortcutId.Switcher: switcher.Toggle(); break;
+                    case ShortcutId.Menu: settings?.Open(); break;
                 }
             }
             catch (Exception ex)
             {
                 // The hotkey arrives through an UnmanagedCallersOnly window procedure; an escaping exception would end the process.
-                Toast.Show("Failed: " + ex.Message, ToastKind.Error);
+                ShowToast("Failed: " + ex.Message, ToastKind.Error);
             }
         });
 
+        settings = new SettingsWindow(store, host, switcher.Toggle);
+        // Exit from the tray quits at once, even with unsaved edits in Settings (no prompt).
+        using var tray = new TrayIcon(settings.Open, () => PostQuitMessage(0));
+
+        if (!trayOnly)
+            settings.Open();
+
         IReadOnlyList<string> failed = host.RegisterAll(store);
         if (failed.Count > 0)
-            Toast.Show($"Shortcuts in use: {string.Join(", ", failed)}. Close Typeset AHK, then restart Typeset.", ToastKind.Error);
+            ShowToast($"Shortcuts in use: {string.Join(", ", failed)}. Close Typeset AHK, then restart Typeset.", ToastKind.Error);
 
         // Startup touches far more pages than idle needs; drop them once things have settled.
         SetTimer(0, 0, StartupTrimDelayMs, (nint)(delegate* unmanaged<nint, uint, nuint, uint, void>)&OnStartupTrim);
@@ -96,7 +116,8 @@ internal static unsafe class Program
 
     /// <summary>
     /// <c>--ini &lt;path&gt;</c> or <c>--ini=&lt;path&gt;</c>, else typeset.ini next to the exe. Made absolute because
-    /// the profile API resolves a relative path against the Windows folder. False when <c>--ini</c> has no value.
+    /// the profile API resolves a relative path against the Windows folder. False when <c>--ini</c> has no value
+    /// (including when the next argument is another flag such as <c>--tray</c>).
     /// </summary>
     private static bool TryResolveIniPath(string[] args, out string path)
     {
@@ -111,7 +132,7 @@ internal static unsafe class Program
                 continue;
 
             path = value.Trim();
-            if (path == "")
+            if (path == "" || path.StartsWith("--", StringComparison.Ordinal))
                 return false;
             path = Path.GetFullPath(path);
             return true;

@@ -23,7 +23,7 @@ internal sealed unsafe class SwitcherWindow
     private const string Title = "Typeset";
     private const string SearchHint = "/ search";
     private const string FooterText = "letter: activate · / search · Esc cancel";
-    private const string EmptyText = "No presets yet. Create one in Typeset AHK.";
+    private const string EmptyText = "No presets yet. Create one in Settings.";
     private const string NoMatchText = "No matching presets";
     private const string ActiveDot = "●";
     private const string NoLetter = "·";
@@ -35,6 +35,8 @@ internal sealed unsafe class SwitcherWindow
     private static SwitcherWindow? s_instance;
 
     private readonly TypesetStore _store;
+    private readonly Action<string, ToastKind> _toast;
+    private readonly Action<string> _onActivated;
     private readonly nint _hwnd;
 
     private bool _visible;
@@ -69,11 +71,15 @@ internal sealed unsafe class SwitcherWindow
     private static string? s_sansFace;
     private static string? s_monoFace;
 
-    public SwitcherWindow(TypesetStore store)
+    /// <param name="toast">Where messages go: the Settings window while it is visible, else the desktop toast.</param>
+    /// <param name="onActivated">Runs after a letter or click made a preset the active one.</param>
+    public SwitcherWindow(TypesetStore store, Action<string, ToastKind> toast, Action<string> onActivated)
     {
         if (s_instance is not null)
             throw new InvalidOperationException("Only one SwitcherWindow may exist.");
         _store = store;
+        _toast = toast;
+        _onActivated = onActivated;
         RegisterWindowClass(ClassName, &WndProc, LoadCursorW(0, IDC_ARROW));
         _hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, ClassName, "Typeset", WS_POPUP,
             0, 0, 0, 0, 0, 0, GetModuleHandleW(0), 0);
@@ -150,7 +156,7 @@ internal sealed unsafe class SwitcherWindow
         if (_visible && GetForegroundWindow() != _hwnd)
         {
             Hide(restoreFocus: false);
-            Toast.Show("Could not open the preset popup. Try again.", ToastKind.Info);
+            _toast("Could not open the preset popup. Try again.", ToastKind.Info);
         }
     }
 
@@ -216,7 +222,8 @@ internal sealed unsafe class SwitcherWindow
     {
         _store.Activate(name, DateTime.Now);
         Hide(restoreFocus: true);
-        Toast.Show("Active preset: " + name, ToastKind.Ok);
+        _onActivated(name);
+        _toast("Active preset: " + name, ToastKind.Ok);
     }
 
     private int IndexOfActive()
@@ -573,7 +580,7 @@ internal sealed unsafe class SwitcherWindow
             try
             {
                 window.Hide(restoreFocus: true);
-                Toast.Show("Failed: " + ex.Message, ToastKind.Error);
+                window._toast("Failed: " + ex.Message, ToastKind.Error);
             }
             catch (Exception)
             {
