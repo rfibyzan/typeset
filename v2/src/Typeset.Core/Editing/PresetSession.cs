@@ -38,6 +38,7 @@ public sealed class PresetSession
         if (kept != null)
         {
             Current = kept;
+            if (!IsDirty) Load(kept);
             return;
         }
         Load(Find(Active) ?? Names.FirstOrDefault() ?? "");
@@ -47,7 +48,8 @@ public sealed class PresetSession
     {
         var found = Find(name);
         if (found == null) return SelectResult.Unknown;
-        if (IsDirty && !found.Equals(Current, StringComparison.OrdinalIgnoreCase))
+        if (found.Equals(Current, StringComparison.OrdinalIgnoreCase)) return SelectResult.Switched;
+        if (IsDirty)
             return SelectResult.NeedsConfirm;
         Load(found);
         _store.Activate(found, DateTime.Now);

@@ -132,6 +132,41 @@ public class PresetSessionTests : IDisposable
     }
 
     [Fact]
+    public void Select_SameNameWhenDirty_KeepsDraft()
+    {
+        var (s, _, _) = Make();
+        s.Draft.Body.Size = "99";
+        Assert.Equal(SelectResult.Switched, s.Select("laprak"));
+        Assert.True(s.IsDirty);
+        Assert.Equal("99", s.Draft.Body.Size);
+    }
+
+    [Fact]
+    public void Reload_WhenClean_RereadsCurrentDraft()
+    {
+        var (s, store, _) = Make();
+        var d = store.LoadDraft("Laprak");
+        d.Body.Size = "18";
+        store.SaveDraft("Laprak", d);
+        s.Reload();
+        Assert.Equal("18", s.Draft.Body.Size);
+        Assert.False(s.IsDirty);
+    }
+
+    [Fact]
+    public void Reload_WhenDirty_KeepsDraft()
+    {
+        var (s, store, _) = Make();
+        var d = store.LoadDraft("Laprak");
+        d.Body.Size = "18";
+        store.SaveDraft("Laprak", d);
+        s.Draft.Body.Size = "99";
+        s.Reload();
+        Assert.Equal("99", s.Draft.Body.Size);
+        Assert.True(s.IsDirty);
+    }
+
+    [Fact]
     public void Empty_HasNoCurrent()
     {
         var (s, store, _) = Make();
