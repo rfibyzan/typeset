@@ -511,6 +511,12 @@ internal sealed unsafe partial class SettingsWindow
 
     private void OnWheel(int delta)
     {
+        if (_popover is IWheelPopover wheel)
+        {
+            wheel.OnWheel(delta);
+            Invalidate();
+            return;
+        }
         int before = _scroll;
         _scroll = Math.Clamp(_scroll - delta * S(WheelStep) / 120, 0, _maxScroll);
         if (_scroll != before)

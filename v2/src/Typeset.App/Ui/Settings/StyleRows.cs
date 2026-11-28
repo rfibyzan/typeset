@@ -63,7 +63,12 @@ internal static class StyleRows
     {
         box.Changed += () =>
         {
-            string text = box.Text.Trim();
+            string raw = box.Text;
+            // '|' separates the pack fields and a line break ends the INI value, so neither may reach the draft.
+            string clean = raw.Replace("|", "").Replace("\r", "").Replace("\n", "");
+            string text = clean.Trim();
+            if (clean != raw)
+                box.Text = clean;
             draft().Font = text == "" ? DefaultFont : text;
             changed();
         };
