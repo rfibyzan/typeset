@@ -83,6 +83,19 @@ public sealed partial class TypesetStore
         _ini.Write(section, "Color", s.Color);
     }
 
+    /// <summary>The stored <c>[Captions_&lt;preset&gt;]</c> value (<c>Tabel</c>, <c>Gambar</c> or <c>Heading</c>), "" when missing.</summary>
+    public string ReadCaptionRaw(string preset, string key) => _ini.Read("Captions_" + preset, key);
+
+    /// <summary>Writes a preset's packs as given. Empty caption values are not written, so no defaults are filled in.</summary>
+    public void WriteImportedPreset(string name, string body, string tabel, string gambar, string heading)
+    {
+        _ini.Write("Presets", name, body);
+        var sec = "Captions_" + name;
+        if (tabel != "") _ini.Write(sec, "Tabel", tabel);
+        if (gambar != "") _ini.Write(sec, "Gambar", gambar);
+        if (heading != "") _ini.Write(sec, "Heading", heading);
+    }
+
     public string? CreatePreset(string name, PresetDraft from)
     {
         name = name.Trim();
