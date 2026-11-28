@@ -10,6 +10,36 @@ public sealed partial class TypesetStore
 
     public void SetTheme(bool dark) => _ini.Write("Settings", "Theme", dark ? "dark" : "light");
 
+    public void SetShortcut(ShortcutId id, string display)
+    {
+        var (_, key, _) = Shortcuts.First(s => s.Id == id);
+        _ini.Write("Shortcuts", key, display);
+    }
+
+    /// <summary>Compares parsed combos, not strings. Heading owns its modifiers plus Left and Right.</summary>
+    public string? CheckShortcut(ShortcutId id, string display)
+    {
+        var mine = CombosOf(id, display);
+        foreach (var (otherId, _, _) in Shortcuts)
+        {
+            if (otherId == id) continue;
+            var theirs = CombosOf(otherId, GetShortcut(otherId));
+            if (mine.Any(m => theirs.Contains(m))) return "Shortcut already in use";
+        }
+        return null;
+    }
+
+    private static List<HotkeySpec> CombosOf(ShortcutId id, string display)
+    {
+        if (id == ShortcutId.Heading)
+        {
+            var mods = ShortcutParser.ParseModifiers(display);
+            return mods is uint m ? [new(m, 0x25), new(m, 0x27)] : [];
+        }
+        var spec = ShortcutParser.Parse(display);
+        return spec is HotkeySpec s ? [s] : [];
+    }
+
     public void Reset()
     {
         File.Delete(_ini.Path);
