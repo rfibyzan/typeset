@@ -6,7 +6,8 @@ namespace Typeset.App.Ui.Settings;
 /// <summary>
 /// A borderless single-line EDIT child. The parent draws the frame (<see cref="Canvas.TextField"/>), forwards
 /// WM_CTLCOLOREDIT and WM_COMMAND to <see cref="HandleCtlColor"/> and <see cref="HandleCommand"/>, and the subclass
-/// turns Enter and Esc into events. Ctrl+S is passed on to the parent so it saves from inside a field too.
+/// turns Enter and Esc into events. Ctrl+S is passed on to the parent so it saves from inside a field too, and so is
+/// an Esc that no <see cref="Escape"/> handler took, so the window-wide Esc order (popover, page, revert) still applies.
 /// Main thread only.
 /// </summary>
 internal sealed unsafe class TextBox : IDisposable
@@ -38,7 +39,11 @@ internal sealed unsafe class TextBox : IDisposable
 
     public event Action? Changed;
     public event Action? Enter;
-    public event Action? Escape;
+    /// <summary>
+    /// Esc inside the field. Return true when handled (for example an inline editor cancelled). With no handler, or
+    /// when it returns false, Esc goes on to the window: popover first, then the page, then revert.
+    /// </summary>
+    public event Func<bool>? Escape;
 
     public nint Handle => _hwnd;
 
@@ -188,7 +193,8 @@ internal sealed unsafe class TextBox : IDisposable
                             box.Enter?.Invoke();
                             return 0;
                         case VK_ESCAPE:
-                            box.Escape?.Invoke();
+                            if (box.Escape?.Invoke() != true)
+                                SendMessageW(box._parent, WM_KEYDOWN, wParam, lParam);
                             return 0;
                         case 'S' when CtrlDown():
                             SendMessageW(box._parent, WM_KEYDOWN, wParam, lParam);

@@ -39,12 +39,22 @@ internal sealed unsafe partial class SettingsWindow
 
             RECT bar = PresetBarRect(width);
             PaintPresetBar(c, bar);
-            PaintPage(dc, width, height, bar.Bottom + S(MainGap));
 
-            bool dirty = _session is { IsDirty: true };
-            int dirtyTop = dirty ? PaintDirtyBar(c, width, height) : height - S(MainPadBottom);
-            if (_toastText is not null)
-                PaintToast(c, width, dirty ? dirtyTop - S(10) : height - S(18));
+            // The dirty bar and toast are laid out first: an EDIT under either must stay hidden.
+            RECT? dirtyBar = _session is { IsDirty: true } ? DirtyBarRect(c, width, height) : null;
+            RECT? toast = _toastText is null ? null
+                : ToastRect(c, width, dirtyBar is { } d ? d.Top - S(10) : height - S(18));
+            var occluders = new List<RECT>(2);
+            if (dirtyBar is { } db)
+                occluders.Add(db);
+            if (toast is { } tr)
+                occluders.Add(tr);
+            PaintPage(dc, width, height, bar.Bottom + S(MainGap), occluders);
+
+            if (dirtyBar is { } dirtyRect)
+                PaintDirtyBar(c, dirtyRect);
+            if (toast is { } toastRect)
+                PaintToast(c, toastRect);
 
             if (_popover is { } popover)
             {
@@ -229,7 +239,7 @@ internal sealed unsafe partial class SettingsWindow
     /// <summary>The .preset-card. Task 8 draws the preset picker and its buttons inside it.</summary>
     private void PaintPresetBar(Canvas c, RECT r) => c.Card(r);
 
-    private void PaintPage(nint dc, int width, int height, int top)
+    private void PaintPage(nint dc, int width, int height, int top, IReadOnlyList<RECT> occluders)
     {
         RECT viewport = new() { Left = MainLeft, Top = top, Right = width - S(MainPadX), Bottom = height - S(MainPadBottom) };
         int viewportHeight = viewport.Bottom - viewport.Top;
@@ -245,7 +255,7 @@ internal sealed unsafe partial class SettingsWindow
             IntersectClipRect(dc, viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
             Gdi.Fill(dc, viewport, _theme.P.Background);
             var page = new Canvas(dc, _theme, _fonts!, _hits, _mouse, viewport.Left, viewport.Top - _scroll, viewport,
-                viewport.Right - viewport.Left, viewportHeight);
+                viewport.Right - viewport.Left, viewportHeight, occluders, hideChildren: _popover is not null);
             int content = _pages[_activePage].Paint(page, 0);
             RestoreDC(dc, saved);
 
@@ -274,51 +284,62 @@ internal sealed unsafe partial class SettingsWindow
 
     // ---- dirty bar and toast ----------------------------------------------------------------------------------
 
-    /// <summary>The .dirty-bar centered 10 px above the bottom of the main column. Returns its top.</summary>
-    private int PaintDirtyBar(Canvas c, int width, int height)
+    /// <summary>The .dirty-bar's rect: centered on the main column, 10 px above the bottom.</summary>
+    private RECT DirtyBarRect(Canvas c, int width, int height)
+    {
+        int barHeight = S(6) + c.ControlHeight + S(6) + S(2);
+        int gap = S(10);
+        int barWidth = S(14) + S(7) + gap + c.TextWidth(DirtyText, c.Fonts.Body) + gap
+            + c.ButtonWidth("Save", "Ctrl S", ButtonStyle.Primary) + gap + c.ButtonWidth("Revert", "Esc") + S(8) + S(2);
+        int columnLeft = S(RailWidth);
+        int left = columnLeft + (width - columnLeft - barWidth) / 2;
+        return Canvas.Rect(left, height - S(10) - barHeight, barWidth, barHeight);
+    }
+
+    private void PaintDirtyBar(Canvas c, RECT bar)
     {
         SettingsTheme t = _theme;
         int buttonHeight = c.ControlHeight;
-        int barHeight = S(6) + buttonHeight + S(6) + S(2);
+        int barHeight = bar.Bottom - bar.Top;
         int textWidth = c.TextWidth(DirtyText, c.Fonts.Body);
         int saveWidth = c.ButtonWidth("Save", "Ctrl S", ButtonStyle.Primary);
         int revertWidth = c.ButtonWidth("Revert", "Esc");
         int gap = S(10);
-        int barWidth = S(14) + S(7) + gap + textWidth + gap + saveWidth + gap + revertWidth + S(8) + S(2);
 
-        int columnLeft = S(RailWidth);
-        int left = columnLeft + (width - columnLeft - barWidth) / 2;
-        int top = height - S(10) - barHeight;
-        RECT bar = Canvas.Rect(left, top, barWidth, barHeight);
+        // Clicks on the bar's background must not reach the page under it.
+        c.Block(bar);
         c.Box(bar, t.DirtyBarBg, t.Border2, barHeight / 2);
 
-        int x = left + S(1) + S(14);
-        int mid = top + barHeight / 2;
+        int x = bar.Left + S(1) + S(14);
+        int mid = bar.Top + barHeight / 2;
         int dot = S(7);
         c.Ellipse(Canvas.Rect(x, mid - dot / 2, dot, dot), t.P.Accent, null);
         x += dot + gap;
-        c.Text(new RECT { Left = x, Top = top, Right = x + textWidth, Bottom = top + barHeight }, DirtyText, c.Fonts.Body, t.P.Text);
+        c.Text(new RECT { Left = x, Top = bar.Top, Right = x + textWidth, Bottom = bar.Bottom }, DirtyText, c.Fonts.Body, t.P.Text);
         x += textWidth + gap;
         int buttonTop = mid - buttonHeight / 2;
         c.Button(Canvas.Rect(x, buttonTop, saveWidth, buttonHeight), "Save", ButtonStyle.Primary, SaveCurrent, kbd: "Ctrl S");
         x += saveWidth + gap;
         c.Button(Canvas.Rect(x, buttonTop, revertWidth, buttonHeight), "Revert", ButtonStyle.Normal, RevertCurrent, kbd: "Esc");
-        return top;
     }
 
-    /// <summary>The in-window .toast pill, centered over the main column with its bottom at <paramref name="bottom"/>. No click target.</summary>
-    private void PaintToast(Canvas c, int width, int bottom)
+    /// <summary>The in-window .toast pill's rect, centered over the main column with its bottom at <paramref name="bottom"/>.</summary>
+    private RECT ToastRect(Canvas c, int width, int bottom)
     {
-        SettingsTheme t = _theme;
-        string text = _toastText!;
-        int textWidth = c.TextWidth(text, c.Fonts.BodySemibold);
-        int dot = S(7);
+        int textWidth = c.TextWidth(_toastText!, c.Fonts.BodySemibold);
         int columnLeft = S(RailWidth);
         int maxWidth = width - columnLeft - 2 * S(MainPadX);
-        int pillWidth = Math.Min(S(14) + dot + S(8) + textWidth + S(16) + S(2), maxWidth);
+        int pillWidth = Math.Min(S(14) + S(7) + S(8) + textWidth + S(16) + S(2), maxWidth);
         int pillHeight = S(8) + S(16) + S(8) + S(2);
         int left = columnLeft + (width - columnLeft - pillWidth) / 2;
-        RECT pill = Canvas.Rect(left, bottom - pillHeight, pillWidth, pillHeight);
+        return Canvas.Rect(left, bottom - pillHeight, pillWidth, pillHeight);
+    }
+
+    /// <summary>The toast pill. It records no click target (pointer-events: none in the CSS).</summary>
+    private void PaintToast(Canvas c, RECT pill)
+    {
+        SettingsTheme t = _theme;
+        int pillHeight = pill.Bottom - pill.Top;
         c.Box(pill, t.ToastBg, t.ToastBorder, pillHeight / 2);
 
         int dotColor = _toastKind switch
@@ -327,12 +348,13 @@ internal sealed unsafe partial class SettingsWindow
             ToastKind.Info => 0xA1A1AA,
             _ => t.P.Accent,
         };
-        int x = left + S(1) + S(14);
+        int dot = S(7);
+        int x = pill.Left + S(1) + S(14);
         int mid = pill.Top + pillHeight / 2;
         c.Ellipse(Canvas.Rect(x, mid - dot / 2, dot, dot), dotColor, null);
         x += dot + S(8);
         c.Text(new RECT { Left = x, Top = pill.Top, Right = pill.Right - S(16), Bottom = pill.Bottom },
-            text, c.Fonts.BodySemibold, t.ToastText, DT_LEFT | DT_END_ELLIPSIS);
+            _toastText!, c.Fonts.BodySemibold, t.ToastText, DT_LEFT | DT_END_ELLIPSIS);
     }
 
     // ---- confirm prompt ---------------------------------------------------------------------------------------
@@ -354,6 +376,7 @@ internal sealed unsafe partial class SettingsWindow
                 Right = bar.Right - c.S(10),
                 Bottom = bar.Bottom + c.S(6) + c.S(1) + pad + textHeight + c.S(9) + buttonHeight + pad + c.S(1),
             };
+            c.Block(box);
             c.Box(box, t.P.Panel, t.Border2, c.S(10));
 
             int inner = box.Left + c.S(1) + pad;

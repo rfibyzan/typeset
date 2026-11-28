@@ -7,13 +7,14 @@ internal enum ButtonStyle { Normal, Primary, Danger, Ghost }
 /// <summary>The click targets recorded during one paint, in window client coordinates. The last one recorded is on top.</summary>
 internal sealed class HitTargets
 {
-    private readonly List<(RECT Rect, Action OnClick)> _items = [];
+    private readonly List<(RECT Rect, Action? OnClick)> _items = [];
 
     public int Count => _items.Count;
 
     public void Clear() => _items.Clear();
 
-    public void Add(RECT rect, Action onClick) => _items.Add((rect, onClick));
+    /// <summary>Adds a target. A null action only blocks: it swallows clicks without hover or a hand cursor.</summary>
+    public void Add(RECT rect, Action? onClick) => _items.Add((rect, onClick));
 
     /// <summary>Drops the targets recorded after the first <paramref name="count"/>.</summary>
     public void Truncate(int count)
@@ -23,7 +24,7 @@ internal sealed class HitTargets
     }
 
     /// <summary>The topmost target under <paramref name="p"/>, or null.</summary>
-    public (RECT Rect, Action OnClick)? Find(POINT p)
+    public (RECT Rect, Action? OnClick)? Find(POINT p)
     {
         for (int i = _items.Count - 1; i >= 0; i--)
         {
@@ -48,11 +49,19 @@ internal sealed unsafe class Canvas
     private readonly int _originX;
     private readonly int _originY;
     private readonly RECT _clip;
+    private readonly IReadOnlyList<RECT> _occluders;
     private bool _dim;
 
+    /// <param name="occluders">
+    /// Window-coordinate rects drawn later on top of this canvas (dirty bar, toast). An EDIT that would overlap one is
+    /// hidden, and nothing under one shows hover.
+    /// </param>
+    /// <param name="hideChildren">True while a popover is open: every <see cref="TextField"/> keeps its EDIT hidden.</param>
     internal Canvas(nint dc, SettingsTheme theme, SettingsFonts fonts, HitTargets hits, POINT? mouse,
-        int originX, int originY, RECT clip, int width, int height)
+        int originX, int originY, RECT clip, int width, int height, IReadOnlyList<RECT>? occluders = null, bool hideChildren = false)
     {
+        _occluders = occluders ?? [];
+        HideChildren = hideChildren;
         Dc = dc;
         Theme = theme;
         Fonts = fonts;
@@ -72,6 +81,9 @@ internal sealed unsafe class Canvas
     public int Width { get; }
     /// <summary>Visible height of the area (the viewport for a scrolled page), device pixels.</summary>
     public int Height { get; }
+
+    /// <summary>True while a popover covers this canvas; child windows (EDITs) must stay hidden.</summary>
+    public bool HideChildren { get; }
 
     private Palette P => Theme.P;
 
@@ -97,15 +109,49 @@ internal sealed unsafe class Canvas
         return w.Left >= _clip.Left && w.Top >= _clip.Top && w.Right <= _clip.Right && w.Bottom <= _clip.Bottom;
     }
 
+    /// <summary>
+    /// True when a child window (EDIT) may be shown over <paramref name="r"/>: no popover is open, the whole rect is in
+    /// view, and it does not overlap the dirty bar or toast.
+    /// </summary>
+    public bool CanShowChild(RECT r)
+    {
+        if (HideChildren || !IsVisible(r))
+            return false;
+        RECT w = ToWindow(r);
+        foreach (RECT o in _occluders)
+        {
+            if (w.Left < o.Right && o.Left < w.Right && w.Top < o.Bottom && o.Top < w.Bottom)
+                return false;
+        }
+        return true;
+    }
+
     public bool IsHovered(RECT r)
     {
         if (_mouse is not { } m || !Contains(_clip, m))
             return false;
+        foreach (RECT o in _occluders)
+        {
+            if (Contains(o, m))
+                return false;
+        }
         return Contains(ToWindow(r), m);
     }
 
+    /// <summary>
+    /// Records a rect that swallows clicks without an action, so clicks on a panel's background do not reach what is
+    /// drawn under it. Record it before the panel's own controls. Popovers call it for their whole box.
+    /// </summary>
+    public void Block(RECT r) => AddTarget(r, null);
+
     /// <summary>Records a click target for custom drawing. Returns true when the cursor is over it.</summary>
     public bool Hit(RECT r, Action onClick)
+    {
+        AddTarget(r, onClick);
+        return IsHovered(r);
+    }
+
+    private void AddTarget(RECT r, Action? onClick)
     {
         RECT w = ToWindow(r);
         RECT visible = new()
@@ -117,7 +163,6 @@ internal sealed unsafe class Canvas
         };
         if (visible.Right > visible.Left && visible.Bottom > visible.Top)
             _hits.Add(visible, onClick);
-        return IsHovered(r);
     }
 
     /// <summary>Drops every target recorded so far in this paint, so what is drawn next is modal.</summary>
@@ -403,7 +448,8 @@ internal sealed unsafe class Canvas
 
     /// <summary>
     /// .form-input around a <see cref="TextBox"/>: draws the box (accent border while the box has focus) and places the
-    /// EDIT inside it. The EDIT is hidden while any part of <paramref name="r"/> is scrolled out of view.
+    /// EDIT inside it. The EDIT is hidden (and its text drawn instead) while any part of <paramref name="r"/> is scrolled
+    /// out of view, overlaps the dirty bar or toast, the field is disabled, or a popover is open (see <see cref="CanShowChild"/>).
     /// </summary>
     public void TextField(RECT r, TextBox box, bool disabled = false)
     {
@@ -414,7 +460,7 @@ internal sealed unsafe class Canvas
             int lineHeight = S(16);
             int top = r.Top + (r.Bottom - r.Top - lineHeight) / 2;
             RECT inner = new() { Left = r.Left + S(8), Top = top, Right = r.Right - S(8), Bottom = top + lineHeight };
-            if (IsVisible(r) && !disabled)
+            if (!disabled && CanShowChild(r))
             {
                 box.Place(ToWindow(inner));
                 box.Show(true);

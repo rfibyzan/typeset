@@ -11,11 +11,15 @@ internal interface ISettingsPage : IDisposable
     /// output is clipped to the visible viewport; <see cref="Canvas.Width"/> is the page width. <paramref name="top"/>
     /// is the first y to paint at (0 today). Returns the y just below the last thing painted, which is the content
     /// height the window scrolls by. Read <c>window.Session.Draft</c> here every time; never keep a Draft reference.
+    /// Place every owned EDIT through <see cref="Canvas.TextField"/> on each paint: the toolkit hides it while a popover
+    /// is open, while it is scrolled partly out of view, and while it overlaps the dirty bar or toast. An EDIT the page
+    /// does not paint stays wherever it was, so hide it yourself.
     /// </summary>
     int Paint(Canvas c, int top);
 
     /// <summary>
-    /// A key the window did not use itself (WM_KEYDOWN on the window, not inside an EDIT). Esc comes here before the
+    /// A key the window did not use itself (WM_KEYDOWN on the window, or an Esc a TextBox did not handle; see
+    /// <see cref="TextBox.Escape"/>). Not called while a popover is open. Esc comes here before the
     /// window reverts, so a page closes its own open state (recording, an inline list) first. True when consumed.
     /// </summary>
     bool OnKey(int vk);
@@ -29,11 +33,16 @@ internal interface ISettingsPage : IDisposable
 
 /// <summary>
 /// A modal layer drawn over everything (the confirm prompt; later the color palette and font list). The window
-/// clears every target recorded before <see cref="Paint"/>, so only the popover's own targets are live.
+/// clears every target recorded before <see cref="Paint"/>, so only the popover's own targets are live, and hides
+/// every TextBox when the popover opens (page fields stay hidden until it closes; a popover may show its own field
+/// through <see cref="Canvas.TextField"/>).
 /// </summary>
 internal interface ISettingsPopover
 {
-    /// <summary>Paints in window client coordinates (canvas origin 0,0, no clip).</summary>
+    /// <summary>
+    /// Paints in window client coordinates (canvas origin 0,0, no clip). Call <see cref="Canvas.Block"/> on the whole
+    /// box first, so a click on its background is not an outside click.
+    /// </summary>
     void Paint(Canvas c);
 
     /// <summary>A click that hit none of the popover's targets.</summary>

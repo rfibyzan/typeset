@@ -86,8 +86,14 @@ internal sealed unsafe partial class SettingsWindow
     public int ActivePage => _activePage;
     public ISettingsPopover? Popover => _popover;
 
-    /// <summary>True while the window exists, is shown and is not minimized. Toasts go in the window only then.</summary>
+    /// <summary>True while the window exists, is shown and is not minimized.</summary>
     public bool IsOpenAndVisible => _hwnd != 0 && IsWindowVisible(_hwnd) != 0 && IsIconic(_hwnd) == 0;
+
+    /// <summary>
+    /// True while Settings is the foreground window (and not minimized). Toasts go in the window only then; with
+    /// Settings open behind Word, hotkey feedback must use the desktop toast or it would not be seen.
+    /// </summary>
+    public bool IsForeground => IsOpenAndVisible && GetForegroundWindow() == _hwnd;
 
     /// <summary>96-DPI design pixels to device pixels at the window's DPI.</summary>
     public int S(int px) => (int)Math.Round(px * _dpi / 96.0);
@@ -119,7 +125,7 @@ internal sealed unsafe partial class SettingsWindow
 
     public void ShowToast(string text, ToastKind kind)
     {
-        if (!IsOpenAndVisible)
+        if (!IsForeground)
         {
             Toast.Show(text, kind);
             return;
@@ -188,9 +194,21 @@ internal sealed unsafe partial class SettingsWindow
             () => { RevertCurrent(); proceed(); });
     }
 
+    /// <summary>
+    /// Shows a modal popover. Every TextBox is hidden first (page fields stay hidden while it is open; a popover's own
+    /// field shows again when the popover paints it). A minimized window is restored so the prompt can be seen.
+    /// </summary>
     public void ShowPopover(ISettingsPopover popover)
     {
         _popover = popover;
+        foreach (TextBox box in _boxes)
+            box.Show(false);
+        if (_hwnd != 0)
+        {
+            if (IsIconic(_hwnd) != 0)
+                ShowWindow(_hwnd, SW_RESTORE);
+            SetForegroundWindow(_hwnd);
+        }
         Invalidate();
     }
 
@@ -283,12 +301,30 @@ internal sealed unsafe partial class SettingsWindow
             _creating = false;
         }
 
+        try
+        {
+            FinishCreate(info.rcWork);
+        }
+        catch
+        {
+            // A half-made window must not survive: a later Open() starts from scratch.
+            _ready = false;
+            nint hwnd = _hwnd;
+            if (IsWindow(hwnd) != 0)
+                DestroyWindow(hwnd);
+            ReleaseResources();
+            throw;
+        }
+    }
+
+    private void FinishCreate(RECT work)
+    {
         // The window takes the DPI of the monitor it landed on; normally the one just measured.
         uint actual = GetDpiForWindow(_hwnd);
         if (actual != 0 && actual != _dpi)
         {
             _dpi = actual;
-            bounds = Centered(info.rcWork);
+            RECT bounds = Centered(work);
             SetWindowPos(_hwnd, 0, bounds.Left, bounds.Top, bounds.Right - bounds.Left, bounds.Bottom - bounds.Top, SWP_NOZORDER | SWP_NOACTIVATE);
         }
 
@@ -328,6 +364,19 @@ internal sealed unsafe partial class SettingsWindow
         string? toast = _toastText;
         ToastKind toastKind = _toastKind;
 
+        ReleaseResources();
+
+        // A toast raised just before closing (Save from the close prompt) moves to the desktop toast.
+        if (toast is not null)
+            Toast.Show(toast, toastKind);
+
+        GC.Collect();
+        TrimWorkingSet();
+    }
+
+    /// <summary>Frees pages, EDITs, fonts, icons and the session, and forgets the window handle.</summary>
+    private void ReleaseResources()
+    {
         _ready = false;
         foreach (ISettingsPage page in _pages)
             page.Dispose();
@@ -351,13 +400,6 @@ internal sealed unsafe partial class SettingsWindow
         _trackingLeave = false;
         _toastText = null;
         _hwnd = 0;
-
-        // A toast raised just before closing (Save from the close prompt) moves to the desktop toast.
-        if (toast is not null)
-            Toast.Show(toast, toastKind);
-
-        GC.Collect();
-        TrimWorkingSet();
     }
 
     private void OnDpiChanged(uint dpi, RECT* suggested)
@@ -412,7 +454,8 @@ internal sealed unsafe partial class SettingsWindow
             TRACKMOUSEEVENT track = new() { cbSize = (uint)sizeof(TRACKMOUSEEVENT), dwFlags = TME_LEAVE, hwndTrack = _hwnd };
             _trackingLeave = TrackMouseEvent(&track) != 0;
         }
-        RECT? hover = _hits.Find(p)?.Rect;
+        // A blocking target (no action) stops clicks falling through but is not a hover target.
+        RECT? hover = _hits.Find(p) is { OnClick: not null } t ? t.Rect : null;
         if (!SameRect(hover, _hoverRect))
         {
             _hoverRect = hover;
@@ -456,9 +499,9 @@ internal sealed unsafe partial class SettingsWindow
             ReleaseCapture();
         RECT? pressed = _pressedRect;
         _pressedRect = null;
-        if (pressed is null || _hits.Find(p) is not { } target || !SameRect(target.Rect, pressed))
+        if (pressed is null || _hits.Find(p) is not { OnClick: { } onClick } target || !SameRect(target.Rect, pressed))
             return;
-        target.OnClick();
+        onClick();
         Invalidate();
     }
 

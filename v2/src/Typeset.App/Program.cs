@@ -45,11 +45,12 @@ internal static unsafe class Program
         var store = new TypesetStore(new IniFile(iniPath));
         store.EnsureDefaults();
 
-        // Messages show in the Settings window while it is on screen, else as the desktop toast.
+        // Messages show in the Settings window while it is the foreground window, else as the desktop toast
+        // (with Settings open behind Word, an in-window toast would not be seen).
         SettingsWindow? settings = null;
         void ShowToast(string text, ToastKind kind)
         {
-            if (settings is { IsOpenAndVisible: true })
+            if (settings is { IsForeground: true })
                 settings.ShowToast(text, kind);
             else
                 Toast.Show(text, kind);
