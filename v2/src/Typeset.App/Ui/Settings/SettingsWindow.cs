@@ -233,7 +233,7 @@ internal sealed unsafe partial class SettingsWindow
     private ISettingsPage[] CreatePages() =>
     [
         new BodyPage(this),
-        new PlaceholderPage("Caption & Heading", "Caption & Heading Styles"),
+        new CaptionPage(this),
         new PlaceholderPage("Settings", "Shortcuts and app info."),
     ];
 
