@@ -113,7 +113,7 @@ public class PresetSessionTests : IDisposable
     [Fact]
     public void Reload_PicksUpExternalPreset()
     {
-        var (s, store, ini) = Make();
+        var (s, _, ini) = Make();
         ini.Write("Presets", "Extra", PresetPack.Body(PresetDraft.NewDefault().Body));
         s.Reload();
         Assert.Contains("Extra", s.Names);
@@ -122,7 +122,7 @@ public class PresetSessionTests : IDisposable
     [Fact]
     public void Reload_CurrentDeletedExternally_FallsBack()
     {
-        var (s, store, ini) = Make();
+        var (s, _, ini) = Make();
         s.Select("Kode");
         ini.DeleteKey("Presets", "Kode");
         ini.Write("Settings", "ActivePreset", "TP");
@@ -177,6 +177,55 @@ public class PresetSessionTests : IDisposable
         s.Reload();
         Assert.Equal("99", s.Draft.Body.Size);
         Assert.True(s.IsDirty);
+    }
+
+    [Fact]
+    public void Reload_DirtyAndCurrentRemoved_KeepsDraftAndFlagsMissing()
+    {
+        var (s, _, ini) = Make();
+        s.Draft.Body.Size = "99";
+        ini.DeleteKey("Presets", "Laprak");
+        s.Reload();
+        Assert.Equal("Laprak", s.Current);
+        Assert.True(s.IsDirty);
+        Assert.True(s.CurrentMissing);
+        Assert.Equal("99", s.Draft.Body.Size);
+    }
+
+    [Fact]
+    public void Reload_CleanAndCurrentRemoved_FallsBackWithoutFlag()
+    {
+        var (s, _, ini) = Make();
+        ini.DeleteKey("Presets", "Laprak");
+        ini.Write("Settings", "ActivePreset", "Kode");
+        s.Reload();
+        Assert.Equal("Kode", s.Current);
+        Assert.False(s.CurrentMissing);
+    }
+
+    [Fact]
+    public void Save_AfterExternalDelete_RecreatesPreset()
+    {
+        var (s, store, ini) = Make();
+        s.Draft.Body.Size = "99";
+        ini.DeleteKey("Presets", "Laprak");
+        s.Reload();
+        s.Save();
+        Assert.Contains("Laprak", store.PresetNames());
+        Assert.False(s.CurrentMissing);
+        Assert.False(s.IsDirty);
+        Assert.Equal("Laprak", s.Current);
+    }
+
+    [Fact]
+    public void ExternalActivate_UnknownToSession_ReadsNamesAndUsesCanonicalName()
+    {
+        var (s, _, ini) = Make();
+        ini.Write("Presets", "X", PresetPack.Body(PresetDraft.NewDefault().Body));
+        s.ExternalActivate("x");
+        Assert.Equal("X", s.Current);
+        Assert.Equal("X", s.Active);
+        Assert.Contains("X", s.Names);
     }
 
     [Fact]

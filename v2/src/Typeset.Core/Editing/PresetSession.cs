@@ -17,7 +17,11 @@ public sealed class PresetSession
     public IReadOnlyList<string> Names { get; private set; } = [];
     public string Current { get; private set; } = "";
     public string Active { get; private set; } = "";
+    /// <summary>Edited in place by the UI. Load, Revert and Reload replace this instance, so re-read it after calling them.</summary>
     public PresetDraft Draft { get; private set; } = new();
+
+    /// <summary>True when Current was removed or renamed outside the session while its draft had unsaved edits.</summary>
+    public bool CurrentMissing { get; private set; }
     public bool IsDirty => !Draft.SameAs(_snapshot);
 
     private string? Find(string name) =>
@@ -26,6 +30,7 @@ public sealed class PresetSession
     private void Load(string name)
     {
         Current = name;
+        CurrentMissing = false;
         _snapshot = name == "" ? new PresetDraft() : _store.LoadDraft(name);
         Draft = _snapshot.Clone();
     }
@@ -38,7 +43,13 @@ public sealed class PresetSession
         if (kept != null)
         {
             Current = kept;
+            CurrentMissing = false;
             if (!IsDirty) Load(kept);
+            return;
+        }
+        if (Current != "" && IsDirty)
+        {
+            CurrentMissing = true;
             return;
         }
         Load(Find(Active) ?? Names.FirstOrDefault() ?? "");
@@ -65,19 +76,26 @@ public sealed class PresetSession
         return SelectResult.Switched;
     }
 
+    /// <summary>Writes the draft under Current, re-creating the preset if it was removed or renamed externally, then reloads.</summary>
     public void Save()
     {
         if (Current == "") return;
         _store.SaveDraft(Current, Draft);
         _snapshot = Draft.Clone();
+        Reload();
     }
 
     public void Revert() => Draft = _snapshot.Clone();
 
     public void ExternalActivate(string name)
     {
-        Active = name;
         var found = Find(name);
+        if (found == null)
+        {
+            Names = _store.PresetNames();
+            found = Find(name);
+        }
+        Active = found ?? name;
         if (!IsDirty && found != null) Load(found);
     }
 }
