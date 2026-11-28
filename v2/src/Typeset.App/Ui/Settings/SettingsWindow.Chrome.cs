@@ -75,10 +75,10 @@ internal sealed unsafe partial class SettingsWindow
 
     private int MainLeft => S(RailWidth) + S(MainPadX);
 
-    private RECT PresetBarRect(int width)
+    internal RECT PresetBarRect(int width)
     {
         int top = S(HeaderHeight) + S(MainPadTop);
-        return new RECT { Left = MainLeft, Top = top, Right = width - S(MainPadX), Bottom = top + S(PresetBarHeight) };
+        return new RECT { Left = MainLeft, Top = top, Right = width - S(MainPadX), Bottom = top + S(_presetBar is { IsTall: true } ? PresetBarTallHeight : PresetBarHeight) };
     }
 
     // ---- header -----------------------------------------------------------------------------------------------
@@ -236,8 +236,14 @@ internal sealed unsafe partial class SettingsWindow
 
     // ---- preset bar and page ----------------------------------------------------------------------------------
 
-    /// <summary>The .preset-card. Task 8 draws the preset picker and its buttons inside it.</summary>
-    private void PaintPresetBar(Canvas c, RECT r) => c.Card(r);
+    /// <summary>The .preset-card, painted by <see cref="PresetBar"/>.</summary>
+    private void PaintPresetBar(Canvas c, RECT r)
+    {
+        if (_presetBar is null)
+            c.Card(r);
+        else
+            _presetBar.Paint(c, r);
+    }
 
     private void PaintPage(nint dc, int width, int height, int top, IReadOnlyList<RECT> occluders)
     {

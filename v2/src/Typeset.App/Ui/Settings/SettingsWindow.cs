@@ -24,6 +24,7 @@ internal sealed unsafe partial class SettingsWindow
     private const int MainPadBottom = 12;
     private const int MainGap = 8;
     private const int PresetBarHeight = 46;
+    private const int PresetBarTallHeight = 96;
     private const int WheelStep = 48;
 
     private const nuint ToastTimer = 1;
@@ -46,6 +47,7 @@ internal sealed unsafe partial class SettingsWindow
     private nint _bigIcon;
     private nint _smallIcon;
 
+    private PresetBar? _presetBar;
     private ISettingsPage[] _pages = [];
     private int _activePage;
     private int _scroll;
@@ -254,7 +256,7 @@ internal sealed unsafe partial class SettingsWindow
     /// <summary>The three pages. Tasks 8 to 11 swap the placeholders for the real pages here.</summary>
     private ISettingsPage[] CreatePages() =>
     [
-        new PlaceholderPage("Body Text", "Paragraph typography for Format Text"),
+        new BodyPage(this),
         new PlaceholderPage("Caption & Heading", "Caption & Heading Styles"),
         new PlaceholderPage("Settings", "Shortcuts and app info."),
     ];
@@ -341,6 +343,7 @@ internal sealed unsafe partial class SettingsWindow
         _fonts = new SettingsFonts(_dpi);
         _activePage = 0;
         _scroll = 0;
+        _presetBar = new PresetBar(this);
         _pages = CreatePages();
         _pages[_activePage].OnActivated(true);
         _ready = true;
@@ -384,6 +387,7 @@ internal sealed unsafe partial class SettingsWindow
         foreach (TextBox box in _boxes)
             box.Dispose();
         _boxes.Clear();
+        _presetBar = null;
         _nextBoxId = FirstTextBoxId;
         _fonts?.Dispose();
         _fonts = null;
@@ -433,7 +437,7 @@ internal sealed unsafe partial class SettingsWindow
             Invalidate();
             return;
         }
-        if (_pages[_activePage].OnKey(vk))
+        if (_presetBar?.OnKey(vk) == true || _pages[_activePage].OnKey(vk))
         {
             Invalidate();
             return;

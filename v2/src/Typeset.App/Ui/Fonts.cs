@@ -9,8 +9,8 @@ internal static unsafe class Fonts
         FromPixels((int)Math.Round(points * dpi / 72.0), weight, face);
 
     /// <summary>A font whose character height is <paramref name="pixels"/> device pixels.</summary>
-    public static nint FromPixels(int pixels, int weight, string face) =>
-        CreateFontW(-pixels, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face);
+    public static nint FromPixels(int pixels, int weight, string face, bool italic = false) =>
+        CreateFontW(-pixels, 0, 0, 0, weight, italic ? 1u : 0u, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face);
 
     /// <summary>GDI substitutes a missing face silently, so ask the DC which face it actually selected.</summary>
     public static bool IsInstalled(string face)

@@ -29,6 +29,7 @@ internal sealed class SettingsFonts : IDisposable
         Small = Sans(11, FW_NORMAL);
         SmallMedium = Sans(11, FW_MEDIUM);
         SmallSemibold = Sans(11, FW_SEMIBOLD);
+        SmallSemiboldItalic = Add(Fonts.FromPixels(ToDevice(11), FW_SEMIBOLD, s_sansFace, italic: true));
         Logo = Sans(12, FW_BOLD);
         Mono = MonoFont(11, FW_NORMAL);
         MonoSemibold = MonoFont(11, FW_SEMIBOLD);
@@ -53,6 +54,8 @@ internal sealed class SettingsFonts : IDisposable
     public nint Small { get; }
     public nint SmallMedium { get; }
     public nint SmallSemibold { get; }
+    /// <summary>The Italic button label.</summary>
+    public nint SmallSemiboldItalic { get; }
     /// <summary>The T in the header logo.</summary>
     public nint Logo { get; }
     /// <summary>Stepper values, segments, color hex: mono 11 px.</summary>

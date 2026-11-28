@@ -144,6 +144,9 @@ internal sealed unsafe class Canvas
     /// </summary>
     public void Block(RECT r) => AddTarget(r, null);
 
+    /// <summary>Draws what follows as a disabled control (blended toward the card) until called with false. For custom-drawn controls.</summary>
+    public void SetDisabled(bool disabled) => _dim = disabled;
+
     /// <summary>Records a click target for custom drawing. Returns true when the cursor is over it.</summary>
     public bool Hit(RECT r, Action onClick)
     {
@@ -451,7 +454,7 @@ internal sealed unsafe class Canvas
     /// EDIT inside it. The EDIT is hidden (and its text drawn instead) while any part of <paramref name="r"/> is scrolled
     /// out of view, overlaps the dirty bar or toast, the field is disabled, or a popover is open (see <see cref="CanShowChild"/>).
     /// </summary>
-    public void TextField(RECT r, TextBox box, bool disabled = false)
+    public void TextField(RECT r, TextBox box, bool disabled = false, int rightInset = 0)
     {
         _dim = disabled;
         try
@@ -459,7 +462,7 @@ internal sealed unsafe class Canvas
             Box(r, P.Control, box.HasFocus && !disabled ? P.Accent : Theme.Border2, S(8));
             int lineHeight = S(16);
             int top = r.Top + (r.Bottom - r.Top - lineHeight) / 2;
-            RECT inner = new() { Left = r.Left + S(8), Top = top, Right = r.Right - S(8), Bottom = top + lineHeight };
+            RECT inner = new() { Left = r.Left + S(8), Top = top, Right = r.Right - S(8) - rightInset, Bottom = top + lineHeight };
             if (!disabled && CanShowChild(r))
             {
                 box.Place(ToWindow(inner));
