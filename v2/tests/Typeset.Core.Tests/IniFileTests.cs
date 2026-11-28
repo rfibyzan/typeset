@@ -60,4 +60,24 @@ public class IniFileTests
         }
         finally { File.Delete(p); }
     }
+
+    [Fact]
+    public void DeleteKey_And_DeleteSection()
+    {
+        var p = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"typeset-{Guid.NewGuid():N}.ini");
+        try
+        {
+            var ini = new IniFile(p);
+            ini.CreateEmptyUtf16();
+            ini.Write("A", "x", "1");
+            ini.Write("A", "y", "1");
+            ini.Write("B", "z", "1");
+            ini.DeleteKey("A", "x");
+            Assert.Equal("", ini.Read("A", "x"));
+            Assert.Equal("1", ini.Read("A", "y"));
+            ini.DeleteSection("B");
+            Assert.Empty(ini.ReadSection("B"));
+        }
+        finally { File.Delete(p); }
+    }
 }

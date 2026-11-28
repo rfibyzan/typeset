@@ -46,6 +46,18 @@ public sealed class IniFile(string path)
             throw new IOException($"WritePrivateProfileString failed for '{Path}'", Marshal.GetLastWin32Error());
     }
 
+    public void DeleteKey(string section, string key)
+    {
+        if (!WritePrivateProfileStringW(section, key, null, Path))
+            throw new IOException($"WritePrivateProfileString failed for '{Path}'", Marshal.GetLastWin32Error());
+    }
+
+    public void DeleteSection(string section)
+    {
+        if (!WritePrivateProfileStringW(section, null, null, Path))
+            throw new IOException($"WritePrivateProfileString failed for '{Path}'", Marshal.GetLastWin32Error());
+    }
+
     /// <summary>Creates a file holding only the UTF-16 LE BOM so the profile API keeps it Unicode. No-op if it exists.</summary>
     public void CreateEmptyUtf16()
     {
@@ -61,5 +73,5 @@ public sealed class IniFile(string path)
 
     [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool WritePrivateProfileStringW(string section, string key, string value, string file);
+    private static extern bool WritePrivateProfileStringW(string section, string? key, string? value, string file);
 }
