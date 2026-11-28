@@ -8,8 +8,10 @@ public enum ShortcutId { Format, Switcher, CapTable, CapFig, Heading, Menu }
 public enum CaptionSource { Preset, Legacy }
 
 /// <summary>Typed access to typeset.ini with 1.0.17 semantics. Holds no INI data: every call re-reads the file.</summary>
-public sealed class TypesetStore(IniFile ini)
+public sealed partial class TypesetStore(IniFile ini)
 {
+    private readonly IniFile _ini = ini;
+
     private const string TimeFormat = "yyyyMMddHHmmss";
 
     private static readonly (ShortcutId Id, string Key, string Default)[] Shortcuts =
@@ -25,12 +27,12 @@ public sealed class TypesetStore(IniFile ini)
     public void EnsureDefaults()
     {
         MigrateOldIni();
-        if (!ini.Exists)
+        if (!_ini.Exists)
         {
-            ini.CreateEmptyUtf16();
-            ini.Write("Settings", "ActivePreset", "");
-            ini.Write("Settings", "Theme", "dark");
-            ini.Write("Settings", "AlwaysOnTop", "1");
+            _ini.CreateEmptyUtf16();
+            _ini.Write("Settings", "ActivePreset", "");
+            _ini.Write("Settings", "Theme", "dark");
+            _ini.Write("Settings", "AlwaysOnTop", "1");
             WriteCaptionDefaults("CaptionTabel", "Left");
             WriteCaptionDefaults("CaptionGambar", "Center");
         }
@@ -38,57 +40,57 @@ public sealed class TypesetStore(IniFile ini)
         {
             FillColor("CaptionTabel");
             FillColor("CaptionGambar");
-            if (ini.Read("CaptionTabel", "Font") == "") WriteCaptionDefaults("CaptionTabel", "Left");
-            if (ini.Read("CaptionGambar", "Font") == "") WriteCaptionDefaults("CaptionGambar", "Center");
-            if (ini.Read("Settings", "Theme") == "") ini.Write("Settings", "Theme", "dark");
-            if (ini.Read("Settings", "AlwaysOnTop") == "") ini.Write("Settings", "AlwaysOnTop", "1");
+            if (_ini.Read("CaptionTabel", "Font") == "") WriteCaptionDefaults("CaptionTabel", "Left");
+            if (_ini.Read("CaptionGambar", "Font") == "") WriteCaptionDefaults("CaptionGambar", "Center");
+            if (_ini.Read("Settings", "Theme") == "") _ini.Write("Settings", "Theme", "dark");
+            if (_ini.Read("Settings", "AlwaysOnTop") == "") _ini.Write("Settings", "AlwaysOnTop", "1");
         }
         foreach (var (_, key, def) in Shortcuts)
-            if (ini.Read("Shortcuts", key) == "") ini.Write("Shortcuts", key, def);
+            if (_ini.Read("Shortcuts", key) == "") _ini.Write("Shortcuts", key, def);
     }
 
     private void FillColor(string section)
     {
-        if (ini.Read(section, "Color") == "") ini.Write(section, "Color", "#000000");
+        if (_ini.Read(section, "Color") == "") _ini.Write(section, "Color", "#000000");
     }
 
     private void WriteCaptionDefaults(string section, string align)
     {
-        ini.Write(section, "Font", "Times New Roman");
-        ini.Write(section, "Size", "10");
-        ini.Write(section, "Alignment", align);
-        ini.Write(section, "SpaceBefore", "6");
-        ini.Write(section, "SpaceAfter", "6");
-        ini.Write(section, "Color", "#000000");
+        _ini.Write(section, "Font", "Times New Roman");
+        _ini.Write(section, "Size", "10");
+        _ini.Write(section, "Alignment", align);
+        _ini.Write(section, "SpaceBefore", "6");
+        _ini.Write(section, "SpaceAfter", "6");
+        _ini.Write(section, "Color", "#000000");
     }
 
     private void MigrateOldIni()
     {
-        var dir = Path.GetDirectoryName(Path.GetFullPath(ini.Path)) ?? "";
+        var dir = Path.GetDirectoryName(Path.GetFullPath(_ini.Path)) ?? "";
         var old = Path.Combine(dir, "doc_formatter.ini");
         if (!File.Exists(old)) return;
         try
         {
-            if (!ini.Exists) File.Move(old, ini.Path);
+            if (!_ini.Exists) File.Move(old, _ini.Path);
             else File.Delete(old);
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
 
-    public string ActivePreset => ini.Read("Settings", "ActivePreset");
+    public string ActivePreset => _ini.Read("Settings", "ActivePreset");
 
     public void Activate(string name, DateTime now)
     {
-        ini.Write("Settings", "ActivePreset", name);
-        ini.Write("LastUsed", name, now.ToString(TimeFormat, CultureInfo.InvariantCulture));
+        _ini.Write("Settings", "ActivePreset", name);
+        _ini.Write("LastUsed", name, now.ToString(TimeFormat, CultureInfo.InvariantCulture));
     }
 
-    public IReadOnlyList<string> PresetNames() => ini.ReadSection("Presets").Select(kv => kv.Key).ToList();
+    public IReadOnlyList<string> PresetNames() => _ini.ReadSection("Presets").Select(kv => kv.Key).ToList();
 
     public string? RawPreset(string name)
     {
-        var raw = ini.Read("Presets", name);
+        var raw = _ini.Read("Presets", name);
         return raw == "" ? null : raw;
     }
 
@@ -103,7 +105,7 @@ public sealed class TypesetStore(IniFile ini)
         string legacy = LegacyCaptionSection(kind);
         string defaultAlign = kind == CaptionKind.Table ? "Left" : "Center";
 
-        string raw = preset != "" ? ini.Read("Captions_" + preset, key) : "";
+        string raw = preset != "" ? _ini.Read("Captions_" + preset, key) : "";
         if (raw != "")
         {
             source = CaptionSource.Preset;
@@ -112,38 +114,38 @@ public sealed class TypesetStore(IniFile ini)
 
         source = CaptionSource.Legacy;
         return new CaptionConfig(
-            ini.Read(legacy, "Font", "Times New Roman"),
-            ini.Read(legacy, "Size", "10"),
-            ini.Read(legacy, "Alignment", defaultAlign),
-            ini.Read(legacy, "SpaceBefore", "0"),
-            ini.Read(legacy, "SpaceAfter", "0"),
-            ini.Read(legacy, "Color", "#000000"),
+            _ini.Read(legacy, "Font", "Times New Roman"),
+            _ini.Read(legacy, "Size", "10"),
+            _ini.Read(legacy, "Alignment", defaultAlign),
+            _ini.Read(legacy, "SpaceBefore", "0"),
+            _ini.Read(legacy, "SpaceAfter", "0"),
+            _ini.Read(legacy, "Color", "#000000"),
             "1.0", "none",
             new HashSet<string> { "font", "size", "color", "align", "before", "after", "spacing" });
     }
 
     public HeadingConfig GetHeading(string preset) =>
-        HeadingConfig.Parse(preset != "" ? ini.Read("Captions_" + preset, "Heading") : "");
+        HeadingConfig.Parse(preset != "" ? _ini.Read("Captions_" + preset, "Heading") : "");
 
     public string GetShortcut(ShortcutId id)
     {
         var (_, key, def) = Shortcuts.First(s => s.Id == id);
-        var v = ini.Read("Shortcuts", key);
+        var v = _ini.Read("Shortcuts", key);
         return v == "" ? def : v;
     }
 
-    public bool IsDarkTheme => !ini.Read("Settings", "Theme", "dark").Equals("light", StringComparison.OrdinalIgnoreCase);
+    public bool IsDarkTheme => !_ini.Read("Settings", "Theme", "dark").Equals("light", StringComparison.OrdinalIgnoreCase);
 
     public IReadOnlyDictionary<string, char> ReadPresetKeys()
     {
         var result = new Dictionary<string, char>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (k, v) in ini.ReadSection("PresetKeys"))
+        foreach (var (k, v) in _ini.ReadSection("PresetKeys"))
             if (v.Length > 0) result[k] = char.ToUpperInvariant(v[0]);
         return result;
     }
 
     public void WritePresetKey(string preset, char key) =>
-        ini.Write("PresetKeys", preset, char.ToUpperInvariant(key).ToString());
+        _ini.Write("PresetKeys", preset, char.ToUpperInvariant(key).ToString());
 
     public IReadOnlyDictionary<string, char> ResolveAndPersistKeys()
     {
@@ -155,7 +157,7 @@ public sealed class TypesetStore(IniFile ini)
     public IReadOnlyDictionary<string, DateTime> LastUsed()
     {
         var result = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (k, v) in ini.ReadSection("LastUsed"))
+        foreach (var (k, v) in _ini.ReadSection("LastUsed"))
         {
             if (DateTime.TryParseExact(v, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
                 result[k] = t;
