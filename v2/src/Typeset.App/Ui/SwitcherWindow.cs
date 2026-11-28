@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Typeset.Core;
+using static Typeset.App.Ui.Gdi;
 using static Typeset.App.Win32.NativeMethods;
 
 namespace Typeset.App.Ui;
@@ -511,53 +512,6 @@ internal sealed unsafe class SwitcherWindow
             int barWidth = Math.Max(2, Scale(3));
             Fill(dc, new RECT { Left = _width - Scale(4) - barWidth, Top = thumbTop, Right = _width - Scale(4), Bottom = thumbTop + thumb }, p.Subtle);
         }
-    }
-
-    private static int Blend(int background, int tint, double alpha)
-    {
-        static int Channel(int bg, int fg, int shift, double a) =>
-            (int)Math.Round(((bg >> shift) & 0xFF) * (1 - a) + ((fg >> shift) & 0xFF) * a) << shift;
-        return Channel(background, tint, 16, alpha) | Channel(background, tint, 8, alpha) | Channel(background, tint, 0, alpha);
-    }
-
-    private static void Fill(nint dc, RECT rect, int rgb)
-    {
-        nint brush = CreateSolidBrush(Palette.ToColorRef(rgb));
-        FillRect(dc, &rect, brush);
-        DeleteObject(brush);
-    }
-
-    private static void RoundBox(nint dc, RECT rect, int fill, int? border, int radius)
-    {
-        nint brush = CreateSolidBrush(Palette.ToColorRef(fill));
-        nint pen = border is { } b ? CreatePen(PS_SOLID, 1, Palette.ToColorRef(b)) : 0;
-        nint oldBrush = SelectObject(dc, brush);
-        nint oldPen = SelectObject(dc, pen != 0 ? pen : GetStockObject(NULL_PEN));
-        // A null pen leaves the right and bottom edge unpainted, so the fill grows by one pixel to match.
-        int grow = pen != 0 ? 0 : 1;
-        RoundRect(dc, rect.Left, rect.Top, rect.Right + grow, rect.Bottom + grow, radius, radius);
-        SelectObject(dc, oldPen);
-        SelectObject(dc, oldBrush);
-        if (pen != 0)
-            DeleteObject(pen);
-        DeleteObject(brush);
-    }
-
-    private static void DrawText(nint dc, nint font, int rgb, string text, RECT rect, uint align)
-    {
-        SelectObject(dc, font);
-        SetTextColor(dc, Palette.ToColorRef(rgb));
-        fixed (char* p = text)
-            DrawTextW(dc, p, text.Length, &rect, align | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    }
-
-    private static SIZE Measure(nint dc, nint font, string text)
-    {
-        SIZE size = default;
-        SelectObject(dc, font);
-        fixed (char* p = text)
-            GetTextExtentPoint32W(dc, p, text.Length, &size);
-        return size;
     }
 
     private nint HandleMessage(uint msg, nint wParam, nint lParam)

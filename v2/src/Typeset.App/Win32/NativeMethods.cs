@@ -88,6 +88,51 @@ internal static unsafe partial class NativeMethods
     public const int NULL_PEN = 8;
     public const int PS_SOLID = 0;
 
+    // Settings window.
+    public const uint WM_DESTROY = 0x0002;
+    public const uint WM_GETTEXT = 0x000D;
+    public const uint WM_GETTEXTLENGTH = 0x000E;
+    public const uint WM_SETCURSOR = 0x0020;
+    public const uint WM_SETFONT = 0x0030;
+    public const uint WM_SETICON = 0x0080;
+    public const uint WM_NCHITTEST = 0x0084;
+    public const uint WM_COMMAND = 0x0111;
+    public const uint WM_CTLCOLOREDIT = 0x0133;
+    public const uint WM_MOUSEMOVE = 0x0200;
+    public const uint WM_MOUSELEAVE = 0x02A3;
+    public const uint WM_DPICHANGED = 0x02E0;
+    public const uint WS_CHILD = 0x40000000;
+    public const uint WS_VISIBLE = 0x10000000;
+    public const uint WS_CLIPCHILDREN = 0x02000000;
+    public const uint WS_SYSMENU = 0x00080000;
+    public const uint WS_MINIMIZEBOX = 0x00020000;
+    public const uint WS_EX_APPWINDOW = 0x00040000;
+    public const uint ES_AUTOHSCROLL = 0x0080;
+    public const uint EM_SETSEL = 0x00B1;
+    public const uint EM_SETMARGINS = 0x00D3;
+    public const int EC_LEFTMARGIN = 0x1, EC_RIGHTMARGIN = 0x2;
+    public const int EN_CHANGE = 0x0300;
+    public const int HTCLIENT = 1;
+    public const int HTCAPTION = 2;
+    public const int SW_MINIMIZE = 6;
+    public const int SW_RESTORE = 9;
+    public const uint SWP_NOZORDER = 0x0004;
+    public const uint SWP_NOMOVE = 0x0002;
+    public const uint SWP_NOSIZE = 0x0001;
+    public const nint HWND_NOTOPMOST = -2;
+    public const nint IDC_HAND = 32649;
+    public const uint TME_LEAVE = 0x00000002;
+    public const int ICON_SMALL = 0, ICON_BIG = 1;
+    public const int SM_CXICON = 11;
+    public const int VK_SHIFT = 0x10;
+    public const int FW_MEDIUM = 500;
+    public const int FW_BOLD = 700;
+    public const int NULL_BRUSH = 5;
+    public const uint BS_SOLID = 0;
+    public const uint PS_GEOMETRIC = 0x00010000;
+    public const uint PS_ENDCAP_ROUND = 0x00000000;
+    public const uint PS_JOIN_ROUND = 0x00000000;
+
     [StructLayout(LayoutKind.Sequential)]
     public struct WNDCLASSEXW
     {
@@ -434,4 +479,96 @@ internal static unsafe partial class NativeMethods
         public Guid guidItem;
         public nint hBalloonIcon;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LOGBRUSH
+    {
+        public uint lbStyle;
+        public uint lbColor;
+        public nuint lbHatch;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TRACKMOUSEEVENT
+    {
+        public uint cbSize;
+        public uint dwFlags;
+        public nint hwndTrack;
+        public uint dwHoverTime;
+    }
+
+    [LibraryImport("user32.dll")]
+    public static partial int IsIconic(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial uint GetDpiForWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial int GetClientRect(nint hwnd, RECT* rect);
+
+    [LibraryImport("user32.dll")]
+    public static partial int ScreenToClient(nint hwnd, POINT* point);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint SetCapture(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial int ReleaseCapture();
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetCapture();
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetFocus();
+
+    [LibraryImport("user32.dll")]
+    public static partial int TrackMouseEvent(TRACKMOUSEEVENT* track);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint SetCursor(nint cursor);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint SendMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    public static partial int GetWindowTextLengthW(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial int GetWindowTextW(nint hwnd, char* buffer, int maxCount);
+
+    [LibraryImport("comctl32.dll")]
+    public static partial int SetWindowSubclass(nint hwnd, delegate* unmanaged<nint, uint, nint, nint, nuint, nuint, nint> proc, nuint id, nuint refData);
+
+    [LibraryImport("comctl32.dll")]
+    public static partial int RemoveWindowSubclass(nint hwnd, delegate* unmanaged<nint, uint, nint, nint, nuint, nuint, nint> proc, nuint id);
+
+    [LibraryImport("comctl32.dll")]
+    public static partial nint DefSubclassProc(nint hwnd, uint msg, nint wParam, nint lParam);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial uint SetBkColor(nint dc, uint colorRef);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial nint ExtCreatePen(uint style, uint width, LOGBRUSH* brush, uint styleCount, uint* styles);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int MoveToEx(nint dc, int x, int y, POINT* previous);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int LineTo(nint dc, int x, int y);
+
+    [LibraryImport("gdi32.dll", EntryPoint = "Ellipse")]
+    public static partial int NativeEllipse(nint dc, int left, int top, int right, int bottom);
+
+    [LibraryImport("gdi32.dll", EntryPoint = "Polygon")]
+    public static partial int NativePolygon(nint dc, POINT* points, int count);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int SaveDC(nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int RestoreDC(nint dc, int saved);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int IntersectClipRect(nint dc, int left, int top, int right, int bottom);
 }
