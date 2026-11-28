@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using System.Text.Json;
 
 namespace Typeset.Core.Update;
@@ -31,7 +30,7 @@ public sealed record UpdateManifest(string Version, string Url, string Notes, lo
             if (!root.TryGetProperty("url", out var u) || u.ValueKind != JsonValueKind.String) return null;
             var version = (v.GetString() ?? "").Trim();
             var url = u.GetString() ?? "";
-            if (!VersionPattern.IsMatch(version) || !IsAllowedUrl(url, allowedUrlPrefixes)) return null;
+            if (!IsValidVersion(version) || !IsAllowedUrl(url, allowedUrlPrefixes)) return null;
 
             var notes = root.TryGetProperty("notes", out var n) && n.ValueKind == JsonValueKind.String
                 ? n.GetString() ?? "" : "";
@@ -63,7 +62,16 @@ public sealed record UpdateManifest(string Version, string Url, string Notes, lo
         }
     }
 
-    private static readonly Regex VersionPattern = new("^[0-9A-Za-z.+-]{1,32}$", RegexOptions.CultureInvariant);
+    private static bool IsValidVersion(string v)
+    {
+        if (v.Length < 1 || v.Length > 32) return false;
+        foreach (var c in v)
+        {
+            var ok = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '.' || c == '+' || c == '-';
+            if (!ok) return false;
+        }
+        return true;
+    }
 
     private static bool IsAllowedUrl(string url, IReadOnlyList<string> prefixes)
     {

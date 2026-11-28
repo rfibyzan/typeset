@@ -67,7 +67,7 @@ public class UpdateManifestTests
     [InlineData("https://github.com/rfibyzan/typeset/releases/download/%2e%2e/%2e%2e/evil/T.zip")]
     [InlineData("https://github.com/rfibyzan/typeset/releases/download/%2E%2E/evil/T.zip")]
     [InlineData("https://github.com/rfibyzan/typeset/releases/download/v2%2fT.zip")]
-    [InlineData("https://github.com/rfibyzan/typeset/releases/download/v2/T�.zip")]
+    [InlineData("https://github.com/rfibyzan/typeset/releases/download/v2/T\u00e9.zip")]
     public void Parse_RejectsForeignUrl(string url)
     {
         var json = "{\"version\":\"2.0.1\",\"url\":\"" + url.Replace("\\", "\\\\") + "\"}";
