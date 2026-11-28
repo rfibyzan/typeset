@@ -28,6 +28,7 @@ internal sealed unsafe partial class SettingsWindow
     private const int WheelStep = 48;
 
     private const nuint ToastTimer = 1;
+    private const nuint PulseTimer = 2;
     private const int FirstTextBoxId = 100;
 
     private static SettingsWindow? s_instance;
@@ -87,6 +88,26 @@ internal sealed unsafe partial class SettingsWindow
     public uint Dpi => _dpi;
     public int ActivePage => _activePage;
     public ISettingsPopover? Popover => _popover;
+
+    /// <summary>
+    /// While set, every key press (WM_KEYDOWN and WM_SYSKEYDOWN, with the virtual key) goes here first, and Alt
+    /// system-menu handling is suppressed. Return true when the key was used. The shortcut recorder owns it.
+    /// </summary>
+    public Func<int, bool>? KeyCapture { get; set; }
+
+    /// <summary>Called when the window is deactivated or minimized, so an open key capture can end.</summary>
+    public Action? CaptureLost { get; set; }
+
+    /// <summary>Repaints about 15 times a second while true (the recording row pulse).</summary>
+    public void SetPulse(bool on)
+    {
+        if (_hwnd == 0)
+            return;
+        if (on)
+            SetTimer(_hwnd, PulseTimer, 66, 0);
+        else
+            KillTimer(_hwnd, PulseTimer);
+    }
 
     /// <summary>True while the window exists, is shown and is not minimized.</summary>
     public bool IsOpenAndVisible => _hwnd != 0 && IsWindowVisible(_hwnd) != 0 && IsIconic(_hwnd) == 0;
@@ -234,7 +255,7 @@ internal sealed unsafe partial class SettingsWindow
     [
         new BodyPage(this),
         new CaptionPage(this),
-        new PlaceholderPage("Settings", "Shortcuts and app info."),
+        new AppSettingsPage(this),
     ];
 
     // ---- lifecycle --------------------------------------------------------------------------------------------
@@ -579,7 +600,19 @@ internal sealed unsafe partial class SettingsWindow
                 OnWheel((short)((wParam >> 16) & 0xFFFF));
                 return 0;
             case WM_KEYDOWN:
+            case WM_SYSKEYDOWN:
+                // Alt combos arrive as SYSKEYDOWN (F10 too). While a capture is active they must not open the system menu.
+                if (KeyCapture is { } capture)
+                {
+                    capture((int)wParam);
+                    Invalidate();
+                    return 0;
+                }
+                if (msg == WM_SYSKEYDOWN)
+                    break;
                 OnKeyDown((int)wParam);
+                return 0;
+            case WM_SYSKEYUP or WM_SYSCHAR when KeyCapture is not null:
                 return 0;
             case WM_CHAR:
                 return 0;
@@ -596,6 +629,8 @@ internal sealed unsafe partial class SettingsWindow
                     return brush;
                 break;
             case WM_ACTIVATE:
+                if ((wParam & 0xFFFF) == WA_INACTIVE)
+                    CaptureLost?.Invoke();
                 // Typeset AHK or the popup may have changed the INI while another window had the focus.
                 if ((wParam & 0xFFFF) != WA_INACTIVE && _session is { } session)
                 {
@@ -603,6 +638,9 @@ internal sealed unsafe partial class SettingsWindow
                     NotifySessionChanged();
                 }
                 break;
+            case WM_TIMER when (nuint)wParam == PulseTimer:
+                Invalidate();
+                return 0;
             case WM_TIMER when (nuint)wParam == ToastTimer:
                 KillTimer(_hwnd, ToastTimer);
                 _toastText = null;

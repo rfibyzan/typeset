@@ -15,6 +15,10 @@ internal static unsafe partial class NativeMethods
     public const uint WM_CLOSE = 0x0010;
     public const uint WM_KEYDOWN = 0x0100;
     public const uint WM_CHAR = 0x0102;
+    public const uint WM_KEYUP = 0x0101;
+    public const uint WM_SYSKEYDOWN = 0x0104;
+    public const uint WM_SYSKEYUP = 0x0105;
+    public const uint WM_SYSCHAR = 0x0106;
     public const uint WM_LBUTTONDOWN = 0x0201;
     public const uint WM_MOUSEWHEEL = 0x020A;
     public const int WA_INACTIVE = 0;

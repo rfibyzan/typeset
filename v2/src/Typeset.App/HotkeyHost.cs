@@ -28,7 +28,7 @@ internal sealed unsafe class HotkeyHost
 
     private readonly Action<ShortcutId, int> _onHotkey;
     private readonly nint _hwnd;
-    private readonly List<int> _registered = [];
+    private readonly Dictionary<int, (uint Modifiers, uint VirtualKey)> _registered = [];
     private bool _running;
 
     public HotkeyHost(Action<ShortcutId, int> onHotkey)
@@ -43,12 +43,18 @@ internal sealed unsafe class HotkeyHost
         s_instance = this;
     }
 
+    /// <summary>Unregisters every shortcut, so a combo Typeset owns can be pressed again (the Settings recorder).</summary>
+    public void UnregisterAll()
+    {
+        foreach (int id in _registered.Keys)
+            UnregisterHotKey(_hwnd, id);
+        _registered.Clear();
+    }
+
     /// <summary>Registers every shortcut Typeset v2 owns. Returns the display strings that failed.</summary>
     public IReadOnlyList<string> RegisterAll(TypesetStore store)
     {
-        foreach (int id in _registered)
-            UnregisterHotKey(_hwnd, id);
-        _registered.Clear();
+        UnregisterAll();
 
         var failed = new List<string>();
         foreach (var (id, shortcut, direction) in Bindings)
@@ -77,11 +83,70 @@ internal sealed unsafe class HotkeyHost
         return failed;
     }
 
+    /// <summary>
+    /// Moves one shortcut to <paramref name="display"/> (for Heading, the modifier set, covering both arrows).
+    /// On failure the previous registrations of that shortcut are restored and false is returned.
+    /// </summary>
+    public bool TryRebind(ShortcutId shortcut, string display)
+    {
+        var ids = new List<int>();
+        foreach (var (id, bound, _) in Bindings)
+        {
+            if (bound == shortcut)
+                ids.Add(id);
+        }
+
+        var wanted = new List<(int Id, uint Modifiers, uint VirtualKey)>();
+        if (shortcut == ShortcutId.Heading)
+        {
+            if (ShortcutParser.ParseModifiers(display) is not { } mods)
+                return false;
+            wanted.Add((5, mods, VK_RIGHT));
+            wanted.Add((6, mods, VK_LEFT));
+        }
+        else
+        {
+            if (ShortcutParser.Parse(display) is not { } spec)
+                return false;
+            wanted.Add((ids[0], spec.Modifiers | MOD_NOREPEAT, spec.VirtualKey));
+        }
+
+        var old = new List<(int Id, (uint Modifiers, uint VirtualKey) Combo)>();
+        foreach (int id in ids)
+        {
+            if (_registered.TryGetValue(id, out var combo))
+                old.Add((id, combo));
+            UnregisterHotKey(_hwnd, id);
+            _registered.Remove(id);
+        }
+
+        bool ok = true;
+        foreach (var (id, modifiers, virtualKey) in wanted)
+        {
+            if (!TryRegister(id, modifiers, virtualKey))
+            {
+                ok = false;
+                break;
+            }
+        }
+        if (ok)
+            return true;
+
+        foreach (int id in ids)
+        {
+            if (_registered.Remove(id))
+                UnregisterHotKey(_hwnd, id);
+        }
+        foreach (var (id, combo) in old)
+            TryRegister(id, combo.Modifiers, combo.VirtualKey);
+        return false;
+    }
+
     private bool TryRegister(int id, uint modifiers, uint virtualKey)
     {
         if (RegisterHotKey(_hwnd, id, modifiers, virtualKey) == 0)
             return false;
-        _registered.Add(id);
+        _registered[id] = (modifiers, virtualKey);
         return true;
     }
 
