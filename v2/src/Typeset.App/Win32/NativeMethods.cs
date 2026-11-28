@@ -15,7 +15,6 @@ internal static unsafe partial class NativeMethods
     public const uint WM_CLOSE = 0x0010;
     public const uint WM_KEYDOWN = 0x0100;
     public const uint WM_CHAR = 0x0102;
-    public const uint WM_KEYUP = 0x0101;
     public const uint WM_SYSKEYDOWN = 0x0104;
     public const uint WM_SYSKEYUP = 0x0105;
     public const uint WM_SYSCHAR = 0x0106;
@@ -60,6 +59,7 @@ internal static unsafe partial class NativeMethods
     public const int VK_CONTROL = 0x11;
     public const int VK_MENU = 0x12;
     public const int VK_ESCAPE = 0x1B;
+    public const int VK_F4 = 0x73;
     public const int VK_UP = 0x26;
     public const int VK_DOWN = 0x28;
     public const int VK_LWIN = 0x5B;

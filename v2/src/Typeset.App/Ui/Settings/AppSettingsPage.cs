@@ -243,10 +243,20 @@ internal sealed class AppSettingsPage : ISettingsPage
         _w.KeyCapture = null;
         _w.CaptureLost = null;
         _w.SetPulse(false);
-        IReadOnlyList<string> failed = _w.Hotkeys.RegisterAll(Store);
-        if (failed.Count > 0)
-            _w.ShowToast($"Shortcuts in use: {string.Join(", ", failed)}", ToastKind.Error);
-        _w.Invalidate();
+        try
+        {
+            IReadOnlyList<string> failed = _w.Hotkeys.RegisterAll(Store);
+            if (failed.Count > 0)
+                _w.ShowToast($"Shortcuts in use: {string.Join(", ", failed)}", ToastKind.Error);
+        }
+        catch (Exception)
+        {
+            _w.ShowToast("Failed to restore shortcuts", ToastKind.Error);
+        }
+        finally
+        {
+            _w.Invalidate();
+        }
     }
 
     private static bool IsDown(int vk) => GetKeyState(vk) < 0;
@@ -262,6 +272,12 @@ internal sealed class AppSettingsPage : ISettingsPage
             mods |= 4;
         if (IsDown(VK_LWIN) || IsDown(VK_RWIN))
             mods |= 8;
+        // Alt+F4 cancels the recording; it is never registered, and returning true keeps the window open.
+        if (vk == VK_F4 && (mods & 1) != 0)
+        {
+            StopRecording();
+            return true;
+        }
         if (vk == VK_ESCAPE && mods == 0)
         {
             StopRecording();
@@ -285,12 +301,22 @@ internal sealed class AppSettingsPage : ISettingsPage
             _w.ShowToast(clash, ToastKind.Error);
             return true;
         }
+        string oldDisplay = Store.GetShortcut(id);
         if (!_w.Hotkeys.TryRebind(id, display))
         {
             _w.ShowToast("Failed to bind shortcut", ToastKind.Error);
             return true;
         }
-        Store.SetShortcut(id, display);
+        try
+        {
+            Store.SetShortcut(id, display);
+        }
+        catch (Exception)
+        {
+            _w.Hotkeys.TryRebind(id, oldDisplay);
+            _w.ShowToast("Failed to bind shortcut", ToastKind.Error);
+            return true;
+        }
         RefreshCombos();
         _w.ShowToast("Shortcut updated", ToastKind.Ok);
         return true;
@@ -306,8 +332,6 @@ internal sealed class AppSettingsPage : ISettingsPage
             return;
         try
         {
-            if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-                path += ".json";
             string json = PresetBackup.Export(Store, DateTime.Now);
             File.WriteAllText(path, json, new UTF8Encoding(false));
             _w.ShowToast($"Exported {Store.PresetNames().Count()} preset(s).", ToastKind.Ok);
@@ -361,12 +385,15 @@ internal sealed class AppSettingsPage : ISettingsPage
     private void DoReset()
     {
         Store.Reset();
-        _w.Hotkeys.RegisterAll(Store);
+        IReadOnlyList<string> failed = _w.Hotkeys.RegisterAll(Store);
         _w.Session.Reload();
         RefreshCombos();
         _w.ApplyAppearance();
         _w.NotifySessionChanged();
-        _w.ShowToast("Settings reset", ToastKind.Ok);
+        if (failed.Count > 0)
+            _w.ShowToast($"Settings reset. Shortcuts in use: {string.Join(", ", failed)}. Close Typeset AHK, then restart Typeset.", ToastKind.Error);
+        else
+            _w.ShowToast("Settings reset", ToastKind.Ok);
     }
 
     /// <summary>"Discard all changes and restore defaults?" under the reset card.</summary>
