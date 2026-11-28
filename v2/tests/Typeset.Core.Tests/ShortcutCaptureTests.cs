@@ -99,4 +99,34 @@ public class ShortcutCaptureTests : IDisposable
         s.SetShortcut(ShortcutId.Format, "Ctrl+F1");
         Assert.Equal("Ctrl+F1", s.GetShortcut(ShortcutId.Format));
     }
+
+    [Theory]
+    [InlineData(0x10u)] [InlineData(0x11u)] [InlineData(0x12u)] [InlineData(0x5Bu)] [InlineData(0x5Cu)]
+    [InlineData(0xA0u)] [InlineData(0xA1u)] [InlineData(0xA2u)] [InlineData(0xA3u)] [InlineData(0xA4u)] [InlineData(0xA5u)]
+    public void ModifierKeys_ArePending(uint vk)
+    {
+        foreach (var heading in new[] { false, true })
+            foreach (var mods in new uint[] { 0, 2, 2 | 4 })
+                Assert.True(ShortcutCapture.FromKey(mods, vk, heading).IsPending);
+    }
+
+    [Fact]
+    public void Rejections_AreNotPending() =>
+        Assert.False(ShortcutCapture.FromKey(0, 0x46, false).IsPending);
+
+    [Fact]
+    public void Check_HeadingIgnoresNonArrowOverlap()
+    {
+        var s = Make();
+        s.SetShortcut(ShortcutId.Format, "Ctrl+Alt+K");
+        Assert.Null(s.CheckShortcut(ShortcutId.Heading, "Ctrl+Alt"));
+    }
+
+    [Fact]
+    public void FromKey_HeadingAcceptsUpArrow()
+    {
+        var r = ShortcutCapture.FromKey(2 | 1, 0x26, true);
+        Assert.Equal("Ctrl+Alt", r.Display);
+        Assert.Null(r.Error);
+    }
 }
