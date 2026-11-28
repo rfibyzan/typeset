@@ -142,6 +142,19 @@ public class PresetSessionTests : IDisposable
     }
 
     [Fact]
+    public void Select_CurrentWhenNotActive_ActivatesKeepsDraft()
+    {
+        var (s, store, _) = Make();
+        s.Draft.Body.Size = "99";
+        s.ExternalActivate("Kode");
+        Assert.Equal(SelectResult.Switched, s.Select("Laprak"));
+        Assert.Equal("Laprak", store.ActivePreset);
+        Assert.Equal("Laprak", s.Active);
+        Assert.True(s.IsDirty);
+        Assert.Equal("99", s.Draft.Body.Size);
+    }
+
+    [Fact]
     public void Reload_WhenClean_RereadsCurrentDraft()
     {
         var (s, store, _) = Make();

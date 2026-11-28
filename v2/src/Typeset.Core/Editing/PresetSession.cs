@@ -48,7 +48,15 @@ public sealed class PresetSession
     {
         var found = Find(name);
         if (found == null) return SelectResult.Unknown;
-        if (found.Equals(Current, StringComparison.OrdinalIgnoreCase)) return SelectResult.Switched;
+        if (found.Equals(Current, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!found.Equals(Active, StringComparison.OrdinalIgnoreCase))
+            {
+                _store.Activate(found, DateTime.Now);
+                Active = _store.ActivePreset;
+            }
+            return SelectResult.Switched;
+        }
         if (IsDirty)
             return SelectResult.NeedsConfirm;
         Load(found);
