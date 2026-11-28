@@ -25,10 +25,10 @@ Published NativeAOT binary, this machine, 2026-11-29. Memory runs use `--tray` (
 |---|---:|---|
 | `Typeset.exe` size | 2.34 MB (2,457,600 bytes) | |
 | Publish warnings | 1 known (see section 3), no AOT/trim warnings | none other |
-| Idle working set, 10 s after start, popup never shown | 0.21 to 0.22 MB (2 runs, after the startup trim) | < 15 MB |
-| Working set after 5 popup open/Esc cycles + 5 s | 1.66 to 1.67 MB (2 runs) | < 15 MB |
-| Working set while Settings is open (2 s after opening) | 10.07 to 10.08 MB (2 runs), informational | none |
-| Working set after Settings open, close, + 5 s | 1.84 to 1.89 MB (2 runs) | < 15 MB |
+| Idle working set, 10 s after start, popup never shown | 0.20 to 0.21 MB (2 runs, after the startup trim) | < 15 MB |
+| Working set after 5 popup open/Esc cycles + 5 s | 1.67 to 1.73 MB (2 runs) | < 15 MB |
+| Working set while Settings is open (2 s after opening) | 10.05 to 10.06 MB (2 runs), informational | none |
+| Working set after Settings open, close, + 5 s | 1.90 to 1.94 MB (2 runs) | < 15 MB |
 | Working set after a Word action (format, caption, heading) + toast | human check pending | < 15 MB |
 
 Before the startup trim, idle was 14.10, 13.41 and 13.40 MB (3 runs), about 1 MB under the budget.
@@ -110,5 +110,6 @@ powershell -File v2\scripts\measure-memory.ps1
 ```
 
 - Do not run `measure-memory.ps1` with a window you care about focused in the first seconds: it takes the foreground
-  with its own window and presses `Ctrl+Alt+Shift+F11` and `Esc` only while that window or the popup is foreground.
-- `measure-memory.ps1` starts the app with `--tray`, and its Settings phase sends the Menu combo (`Ctrl+Alt+Shift+F10`) only while its own window is foreground. It then finds the window by class `Typeset.v2.Settings` (owned by its own process) and posts `WM_CLOSE`.
+  with its own window and presses `Ctrl+Alt+Shift+F11` (popup), `Ctrl+Alt+Shift+F10` (Menu, opens Settings) and `Esc`
+  only while that window or the popup is foreground. It starts the app with `--tray`, finds the Settings window by class
+  `Typeset.v2.Settings` (owned by its own process) and posts `WM_CLOSE`.

@@ -67,7 +67,8 @@ try {
     # Temp INI: same content as the fixture (UTF-16 LE with BOM) but every shortcut on an obscure combo.
     $text = [IO.File]::ReadAllText($Fixture, [Text.Encoding]::Unicode)
     $map = [ordered]@{ Format = 'Ctrl+Alt+Shift+F7'; CapTable = 'Ctrl+Alt+Shift+F8'; CapFig = 'Ctrl+Alt+Shift+F9';
-                       Heading = 'Ctrl+Alt+Shift+F6';Menu = 'Ctrl+Alt+Shift+F10'; Switcher = 'Ctrl+Alt+Shift+F11' }
+                       # Heading is modifiers-only (registered as mods+Left/Right), so it keeps no F-key.
+                       Heading = 'Ctrl+Alt+Shift'; Menu = 'Ctrl+Alt+Shift+F10'; Switcher = 'Ctrl+Alt+Shift+F11' }
     foreach ($k in $map.Keys) {
         $pattern = '(?m)^' + $k + '=.*$'
         if ($text -notmatch $pattern) { throw "Fixture has no $k= line" }
