@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 
 namespace Typeset.Core.Update;
@@ -29,7 +31,7 @@ public sealed record UpdateManifest(string Version, string Url, string Notes, lo
             if (!root.TryGetProperty("url", out var u) || u.ValueKind != JsonValueKind.String) return null;
             var version = (v.GetString() ?? "").Trim();
             var url = u.GetString() ?? "";
-            if (version.Length == 0 || !IsAllowedUrl(url, allowedUrlPrefixes)) return null;
+            if (!VersionPattern.IsMatch(version) || !IsAllowedUrl(url, allowedUrlPrefixes)) return null;
 
             var notes = root.TryGetProperty("notes", out var n) && n.ValueKind == JsonValueKind.String
                 ? n.GetString() ?? "" : "";
@@ -38,7 +40,7 @@ public sealed record UpdateManifest(string Version, string Url, string Notes, lo
             if (root.TryGetProperty("size", out var s))
             {
                 if (s.ValueKind == JsonValueKind.Number) { if (!s.TryGetInt64(out size)) size = 0; }
-                else if (s.ValueKind == JsonValueKind.String && !long.TryParse(s.GetString(), out size)) size = 0;
+                else if (s.ValueKind == JsonValueKind.String && !long.TryParse(s.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out size)) size = 0;
                 if (size < 0) size = 0;
             }
 
@@ -55,17 +57,19 @@ public sealed record UpdateManifest(string Version, string Url, string Notes, lo
 
             return new UpdateManifest(version, url, notes, size, sha);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
         {
             return null;
         }
     }
 
+    private static readonly Regex VersionPattern = new("^[0-9A-Za-z.+-]{1,32}$", RegexOptions.CultureInvariant);
+
     private static bool IsAllowedUrl(string url, IReadOnlyList<string> prefixes)
     {
         if (url.Length == 0 || url.Contains((char)0x5C)) return false;
         foreach (var c in url)
-            if (char.IsWhiteSpace(c) || char.IsControl(c)) return false;
+            if (c > 0x7E || c <= 0x20 || c == (char)0x25) return false;
         foreach (var seg in url.Split('/', '?', '#'))
             if (seg == "..") return false;
         foreach (var p in prefixes)

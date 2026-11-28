@@ -64,10 +64,27 @@ public class UpdateManifestTests
     [InlineData("https://github.com.evil.io/rfibyzan/typeset/releases/download/v2/T.zip")]
     [InlineData("https://github.com/rfibyzan/typeset/releases/download/v2\\..\\T.zip")]
     [InlineData("https://github.com/rfibyzan/typeset/releases/download/v2/T 1.zip")]
+    [InlineData("https://github.com/rfibyzan/typeset/releases/download/%2e%2e/%2e%2e/evil/T.zip")]
+    [InlineData("https://github.com/rfibyzan/typeset/releases/download/%2E%2E/evil/T.zip")]
+    [InlineData("https://github.com/rfibyzan/typeset/releases/download/v2%2fT.zip")]
+    [InlineData("https://github.com/rfibyzan/typeset/releases/download/v2/T�.zip")]
     public void Parse_RejectsForeignUrl(string url)
     {
         var json = "{\"version\":\"2.0.1\",\"url\":\"" + url.Replace("\\", "\\\\") + "\"}";
         Assert.Null(UpdateManifest.Parse(json, Allowed));
+    }
+
+    [Fact]
+    public void Parse_RejectsBadVersion()
+    {
+        Assert.Null(UpdateManifest.Parse($"{{\"version\":\"1/../x\",\"url\":\"{GoodUrl}\"}}", Allowed));
+    }
+
+    [Fact]
+    public void Parse_SizeStringStrict()
+    {
+        var m = UpdateManifest.Parse($"{{\"version\":\"2.0.1\",\"url\":\"{GoodUrl}\",\"size\":\"-5\"}}", Allowed);
+        Assert.Equal(0, m!.Size);
     }
 
     [Fact]
