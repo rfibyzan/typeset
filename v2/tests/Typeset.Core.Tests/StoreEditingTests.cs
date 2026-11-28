@@ -116,11 +116,44 @@ public class StoreEditingTests : IDisposable
     public void Rename_CaseOnly_Works()
     {
         var (s, ini, _) = Make();
+        var tab = ini.Read("Captions_Kode", "Tabel");
+        var gam = ini.Read("Captions_Kode", "Gambar");
+        var head = ini.Read("Captions_Kode", "Heading");
+        var lu = ini.Read("LastUsed", "Kode");
         Assert.Null(s.RenamePreset("Kode", "KODE"));
         Assert.Contains("KODE", s.PresetNames());
         Assert.NotNull(s.RawPreset("Kode"));
-        Assert.NotEqual("", ini.Read("Captions_KODE", "Tabel"));
+        Assert.Equal(tab, ini.Read("Captions_KODE", "Tabel"));
+        Assert.Equal(gam, ini.Read("Captions_KODE", "Gambar"));
+        Assert.Equal(head, ini.Read("Captions_KODE", "Heading"));
+        Assert.Equal(lu, ini.Read("LastUsed", "KODE"));
+        Assert.Contains(ini.ReadSection("LastUsed"), kv => kv.Key == "KODE");
         Assert.Equal('S', s.ReadPresetKeys()["KODE"]);
+    }
+
+    [Fact]
+    public void Rename_CaseOnly_Active_FollowsCase()
+    {
+        var (s, _, _) = Make();
+        Assert.Null(s.RenamePreset("Laprak", "LAPRAK"));
+        Assert.Equal("LAPRAK", s.ActivePreset);
+    }
+
+    [Fact]
+    public void SaveDraft_ActiveDifferentCase_MirrorsLegacy()
+    {
+        var (s, ini, _) = Make();
+        var d = s.LoadDraft("Laprak");
+        d.Table.Font = "Verdana";
+        s.SaveDraft("LAPRAK", d);
+        Assert.Equal("Verdana", ini.Read("CaptionTabel", "Font"));
+    }
+
+    [Fact]
+    public void SetPresetKey_RejectsUnknownPreset()
+    {
+        var (s, _, _) = Make();
+        Assert.Equal("Preset not found: Nope", s.SetPresetKey("Nope", 'B'));
     }
 
     [Fact]

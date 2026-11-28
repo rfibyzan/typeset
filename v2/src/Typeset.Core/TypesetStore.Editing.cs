@@ -36,7 +36,7 @@ public sealed partial class TypesetStore
         _ini.Write(sec, "Tabel", PresetPack.Caption(d.Table));
         _ini.Write(sec, "Gambar", PresetPack.Caption(d.Figure));
         _ini.Write(sec, "Heading", PresetPack.Heading(d.Heading));
-        if (ActivePreset == name)
+        if (ActivePreset.Equals(name, StringComparison.OrdinalIgnoreCase))
         {
             MirrorLegacy("CaptionTabel", d.Table);
             MirrorLegacy("CaptionGambar", d.Figure);
@@ -114,6 +114,7 @@ public sealed partial class TypesetStore
     public string? SetPresetKey(string name, char letter)
     {
         letter = char.ToUpperInvariant(letter);
+        if (!PresetNames().Contains(name, StringComparer.OrdinalIgnoreCase)) return "Preset not found: " + name;
         if (!PresetKeys.Order.Contains(letter)) return $"Letter {letter} is not available";
         foreach (var (other, c) in ResolveAndPersistKeys())
             if (c == letter && !other.Equals(name, StringComparison.OrdinalIgnoreCase))
