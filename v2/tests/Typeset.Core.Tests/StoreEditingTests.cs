@@ -237,10 +237,11 @@ public class StoreEditingTests : IDisposable
     [Theory]
     [InlineData("", "Preset name cannot be empty")]
     [InlineData("  ", "Preset name cannot be empty")]
-    [InlineData("A=B", "Preset name cannot contain = [ ] | or start with ;")]
-    [InlineData("[x]", "Preset name cannot contain = [ ] | or start with ;")]
-    [InlineData(";x", "Preset name cannot contain = [ ] | or start with ;")]
-    [InlineData("a|b", "Preset name cannot contain = [ ] | or start with ;")]
+    [InlineData("A=B", "Preset name cannot contain = [ ] |, control characters, or start with ;")]
+    [InlineData("[x]", "Preset name cannot contain = [ ] |, control characters, or start with ;")]
+    [InlineData(";x", "Preset name cannot contain = [ ] |, control characters, or start with ;")]
+    [InlineData("a|b", "Preset name cannot contain = [ ] |, control characters, or start with ;")]
+    [InlineData("a\nb","Preset name cannot contain = [ ] |, control characters, or start with ;")]
     public void PresetNames_Error(string name, string expected)
     {
         Assert.Equal(expected, Typeset.Core.Editing.PresetNames.Error(name, []));

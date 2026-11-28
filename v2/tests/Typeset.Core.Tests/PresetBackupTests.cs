@@ -162,4 +162,26 @@ public class PresetBackupTests : IDisposable
         Assert.Equal(new ImportResult(1, 0, 0), PresetBackup.Import(s, json));
         Assert.Equal("Calibri|12|1.5|0|0|#000000|Justify|11111111|none", s.RawPreset("Lama"));
     }
+
+    [Fact]
+    public void Import_SkipsControlCharName()
+    {
+        var (s, _, p) = Make();
+        var before = File.ReadAllText(p);
+        var r1 = PresetBackup.Import(s, One("Laprak\u0000x", Good));
+        var r2 = PresetBackup.Import(s, One("Laprak\nx", Good));
+        Assert.Equal(new ImportResult(0, 0, 1), r1);
+        Assert.Equal(new ImportResult(0, 0, 1), r2);
+        Assert.Equal(before, File.ReadAllText(p));
+    }
+
+    [Fact]
+    public void Import_StripsNewlineInFont()
+    {
+        var (s, ini, p) = Make();
+        var r = PresetBackup.Import(s, One("Nl", "Arial\\nKode=x|11|1.15|0|6|#112233|Left|11111111|none"));
+        Assert.Equal(new ImportResult(1, 0, 0), r);
+        Assert.Equal("ArialKode=x|11|1.15|0|6|#112233|Left|11111111|none", s.RawPreset("Nl"));
+        Assert.DoesNotContain("\nKode=x", File.ReadAllText(p));
+    }
 }

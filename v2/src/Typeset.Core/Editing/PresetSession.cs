@@ -76,6 +76,13 @@ public sealed class PresetSession
         return SelectResult.Switched;
     }
 
+    /// <summary>Opens a preset in the editor without making it the active one (after renaming a preset that is not active).</summary>
+    public void Show(string name)
+    {
+        var found = Find(name);
+        if (found != null) Load(found);
+    }
+
     /// <summary>Writes the draft under Current, re-creating the preset if it was removed or renamed externally, then reloads.</summary>
     public void Save()
     {

@@ -16,12 +16,30 @@ public static class PresetPack
         return sb.ToString();
     }
 
-    public static string Body(StyleDraft d) =>
-        $"{d.Font}|{d.Size}|{d.Spacing}|{d.Before}|{d.After}|{d.Color}|{d.Align}|{Flags(d, BodyOrder)}|{d.Style}";
+    /// <summary>Drops NUL/CR/LF and the field separator so a value cannot break the INI line or shift pipe fields.</summary>
+    private static string S(string v) => string.Concat(v.Where(c => c is not ('\0' or '\r' or '\n' or '|')));
 
-    public static string Caption(StyleDraft d) =>
-        $"{d.Font}|{d.Size}|{d.Align}|{d.Before}|{d.After}|{d.Color}|{Flags(d, CaptionOrder)}|{d.Spacing}|{d.Style}";
+    private static StyleDraft Clean(StyleDraft d) => new()
+    {
+        Font = S(d.Font), Size = S(d.Size), Spacing = S(d.Spacing), Before = S(d.Before), After = S(d.After),
+        Color = S(d.Color), Align = S(d.Align), Style = S(d.Style), Use = d.Use,
+    };
 
-    public static string Heading(StyleDraft d) =>
-        $"{d.Font}|{d.Size}|{d.Style}|{d.Color}|{d.Align}|{d.Spacing}|{d.Before}|{d.After}|{Flags(d, HeadingOrder)}";
+    public static string Body(StyleDraft raw)
+    {
+        var d = Clean(raw);
+        return $"{d.Font}|{d.Size}|{d.Spacing}|{d.Before}|{d.After}|{d.Color}|{d.Align}|{Flags(d, BodyOrder)}|{d.Style}";
+    }
+
+    public static string Caption(StyleDraft raw)
+    {
+        var d = Clean(raw);
+        return $"{d.Font}|{d.Size}|{d.Align}|{d.Before}|{d.After}|{d.Color}|{Flags(d, CaptionOrder)}|{d.Spacing}|{d.Style}";
+    }
+
+    public static string Heading(StyleDraft raw)
+    {
+        var d = Clean(raw);
+        return $"{d.Font}|{d.Size}|{d.Style}|{d.Color}|{d.Align}|{d.Spacing}|{d.Before}|{d.After}|{Flags(d, HeadingOrder)}";
+    }
 }

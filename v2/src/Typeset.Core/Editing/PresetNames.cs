@@ -7,8 +7,8 @@ public static class PresetNames
     {
         name = name.Trim();
         if (name == "") return "Preset name cannot be empty";
-        if (name.IndexOfAny(['=', '[', ']', '|']) >= 0 || name[0] == ';')
-            return "Preset name cannot contain = [ ] | or start with ;";
+        if (name.IndexOfAny(['=', '[', ']', '|']) >= 0 || name[0] == ';' || name.Any(c => c < 0x20 || c == 0x7F))
+            return "Preset name cannot contain = [ ] |, control characters, or start with ;";
         foreach (var e in existing)
         {
             if (except != null && e.Equals(except, StringComparison.OrdinalIgnoreCase)) continue;

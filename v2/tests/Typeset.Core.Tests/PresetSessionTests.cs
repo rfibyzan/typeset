@@ -238,4 +238,29 @@ public class PresetSessionTests : IDisposable
         Assert.Empty(s.Names);
         Assert.False(s.IsDirty);
     }
+
+    [Fact]
+    public void Show_LoadsWithoutActivating()
+    {
+        var (s, store, _) = Make();
+        Assert.Equal("Laprak", store.ActivePreset);
+        s.Show("Kode");
+        Assert.Equal("Kode", s.Current);
+        Assert.Equal("Laprak", store.ActivePreset);
+        Assert.Equal("Laprak", s.Active);
+        Assert.False(s.IsDirty);
+    }
+
+    [Fact]
+    public void Show_AfterRenameOfInactive_KeepsActiveAndFollowsRename()
+    {
+        var (s, store, _) = Make();
+        s.Select("Kode");
+        s.Select("Laprak");
+        Assert.Null(store.RenamePreset("Kode", "Kode2"));
+        s.Reload();
+        s.Show("Kode2");
+        Assert.Equal("Kode2", s.Current);
+        Assert.Equal("Laprak", store.ActivePreset);
+    }
 }
