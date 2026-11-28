@@ -120,6 +120,36 @@ public class UpdatePackageTests : IDisposable
         Assert.Throws<ArgumentException>(() => ApplyScript.Build(1, ok, ok, @"C:\" + bad + ".exe"));
     }
 
+    [Fact] public void Script_TrimsTrailingSeparators()
+    {
+        var s = ApplyScript.Build(1, @"C:\Temp\stage\", @"C:\T\", @"C:\T\Typeset.exe");
+        Assert.Contains("robocopy \"C:\\Temp\\stage\" \"C:\\T\" /E", s);
+        var r = ApplyScript.Build(1, @"C:\Temp\stage", @"C:\", @"C:\Typeset.exe");
+        Assert.Contains("\"C:\\Temp\\stage\" \"C:\\.\" /E", r);
+    }
+
+    [Fact] public void Script_BoundedWaitAndRetries()
+    {
+        var s = ApplyScript.Build(1234, @"C:\S", @"C:\T", @"C:\T\Typeset.exe");
+        Assert.Contains("if %n% GEQ 60 goto done", s);
+        Assert.Contains("/R:2 /W:1", s);
+        // timeout path skips copy and relaunch but still self-deletes
+        Assert.True(s.IndexOf(":done") > s.IndexOf("start \"\""));
+        Assert.True(s.IndexOf("del \"%~f0\"") > s.IndexOf(":done"));
+    }
+
+    [Fact] public void Cleanup_Run_JunctionRemovedTargetKept()
+    {
+        var d = Tmp(); var outside = Tmp(); Touch(outside, "keep.txt");
+        var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{Path.Combine(d, "ui")}\" \"{outside}\"")
+        { CreateNoWindow = true, RedirectStandardOutput = true, UseShellExecute = false };
+        using (var p = System.Diagnostics.Process.Start(psi)!) { p.WaitForExit(); }
+        Assert.True(Directory.Exists(Path.Combine(d, "ui")), "junction creation failed");
+        LegacyCleanup.Run(d);
+        Assert.False(Directory.Exists(Path.Combine(d, "ui")));
+        Assert.True(File.Exists(Path.Combine(outside, "keep.txt")));
+    }
+
     [Fact] public void Script_RejectsRelativePaths()
     {
         Assert.Throws<ArgumentException>(() => ApplyScript.Build(1, "stage", @"C:\T", @"C:\T\Typeset.exe"));

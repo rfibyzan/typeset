@@ -21,7 +21,12 @@ public static class LegacyCleanup
         {
             try
             {
-                if (Directory.Exists(t)) Directory.Delete(t, true);
+                if (Directory.Exists(t))
+                {
+                    // Junction/symlink: remove the link only, never its target's contents.
+                    var link = new DirectoryInfo(t).Attributes.HasFlag(FileAttributes.ReparsePoint);
+                    Directory.Delete(t, !link);
+                }
                 else File.Delete(t);
             }
             catch (IOException) { }
