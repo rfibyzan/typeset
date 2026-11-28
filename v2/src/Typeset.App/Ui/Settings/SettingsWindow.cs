@@ -196,30 +196,6 @@ internal sealed unsafe partial class SettingsWindow
             () => { RevertCurrent(); proceed(); });
     }
 
-    /// <summary>
-    /// Shows a modal popover. Every TextBox is hidden first (page fields stay hidden while it is open; a popover's own
-    /// field shows again when the popover paints it). A minimized window is restored so the prompt can be seen.
-    /// </summary>
-    public void ShowPopover(ISettingsPopover popover)
-    {
-        _popover = popover;
-        foreach (TextBox box in _boxes)
-            box.Show(false);
-        if (_hwnd != 0)
-        {
-            if (IsIconic(_hwnd) != 0)
-                ShowWindow(_hwnd, SW_RESTORE);
-            SetForegroundWindow(_hwnd);
-        }
-        Invalidate();
-    }
-
-    public void ClosePopover()
-    {
-        _popover = null;
-        Invalidate();
-    }
-
     public void ShowPage(int index)
     {
         if (index < 0 || index >= _pages.Length || index == _activePage)
@@ -381,6 +357,12 @@ internal sealed unsafe partial class SettingsWindow
     private void ReleaseResources()
     {
         _ready = false;
+        // The popover goes first: it may hold the mouse capture, bitmaps or fonts, and hides TextBoxes it owns.
+        ISettingsPopover? popover = _popover;
+        _popover = null;
+        popover?.OnClosed();
+        EndPointerCapture();
+        _fontNames = null;
         foreach (ISettingsPage page in _pages)
             page.Dispose();
         _pages = [];
@@ -453,6 +435,8 @@ internal sealed unsafe partial class SettingsWindow
     private void OnMouseMove(POINT p)
     {
         _mouse = p;
+        if (PointerMove(p))
+            return;
         if (!_trackingLeave)
         {
             TRACKMOUSEEVENT track = new() { cbSize = (uint)sizeof(TRACKMOUSEEVENT), dwFlags = TME_LEAVE, hwndTrack = _hwnd };
@@ -482,6 +466,12 @@ internal sealed unsafe partial class SettingsWindow
     {
         if (GetFocus() != _hwnd)
             SetFocus(_hwnd);
+        if (PointerDown(p))
+        {
+            _pressedRect = null;
+            Invalidate();
+            return;
+        }
         var target = _hits.Find(p);
         if (target is null)
         {
@@ -499,6 +489,8 @@ internal sealed unsafe partial class SettingsWindow
 
     private void OnButtonUp(POINT p)
     {
+        if (PointerUp(p))
+            return;
         if (GetCapture() == _hwnd)
             ReleaseCapture();
         RECT? pressed = _pressedRect;
@@ -558,6 +550,9 @@ internal sealed unsafe partial class SettingsWindow
             case WM_NCHITTEST:
                 return HitTest(lParam);
             case WM_SETCURSOR:
+                // While a pointer popover holds the capture the cursor may be over any window; the hit-test code is not ours then.
+                if (_pointerCapture ? SetPopoverCursor() : (lParam & 0xFFFF) == HTCLIENT && SetPopoverCursor())
+                    return 1;
                 if ((lParam & 0xFFFF) == HTCLIENT && (nint)wParam == _hwnd && _hoverRect is not null)
                 {
                     SetCursor(LoadCursorW(0, IDC_HAND));
@@ -566,6 +561,10 @@ internal sealed unsafe partial class SettingsWindow
                 break;
             case WM_MOUSEMOVE:
                 OnMouseMove(PointFrom(lParam));
+                return 0;
+            case WM_CAPTURECHANGED:
+                if (lParam != _hwnd)
+                    PointerCaptureLost();
                 return 0;
             case WM_MOUSELEAVE:
                 OnMouseLeave();

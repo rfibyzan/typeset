@@ -261,7 +261,8 @@ internal sealed unsafe partial class SettingsWindow
             IntersectClipRect(dc, viewport.Left, viewport.Top, viewport.Right, viewport.Bottom);
             Gdi.Fill(dc, viewport, _theme.P.Background);
             var page = new Canvas(dc, _theme, _fonts!, _hits, _mouse, viewport.Left, viewport.Top - _scroll, viewport,
-                viewport.Right - viewport.Left, viewportHeight, occluders, hideChildren: _popover is not null);
+                viewport.Right - viewport.Left, viewportHeight, occluders, hideChildren: _popover is not null,
+                exemptBox: _popover?.AnchorBox);
             int content = _pages[_activePage].Paint(page, 0);
             RestoreDC(dc, saved);
 

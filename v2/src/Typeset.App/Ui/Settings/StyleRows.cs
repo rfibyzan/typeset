@@ -14,10 +14,10 @@ internal sealed class StyleRowsOptions
     public required string SizeFallback { get; init; }
     /// <summary>The page's font EDIT; <see cref="StyleRows.WireFontBox"/> connects it to the draft.</summary>
     public required TextBox FontBox { get; init; }
-    /// <summary>The combo arrow was clicked.</summary>
-    public required Action OnFontList { get; init; }
-    /// <summary>The color button was clicked.</summary>
-    public required Action OnColor { get; init; }
+    /// <summary>The font list under the font field. Create it with the same TextBox: <c>new FontPopup(window, box)</c>.</summary>
+    public required FontPopup FontList { get; init; }
+    /// <summary>The color palette the color button opens.</summary>
+    public required ColorPopup ColorPicker { get; init; }
 }
 
 /// <summary>
@@ -37,14 +37,20 @@ internal static class StyleRows
         RECT first = Card(c, left, top, right, 4);
         c.Card(first);
         int y = c.CardHeading(first, o.FirstTitle) + c.S(1);
-        y = Row(c, first, y, false, "Font", "font", draft, changed, (r, t, off) => FontControl(c, r, t, off, o));
+        y = Row(c, first, y, false, "Font", "font", draft, changed, (r, t, off) => FontControl(c, r, t, off, draft, o, changed));
         y = Row(c, first, y, true, "Size", "size", draft, changed, (r, t, off) => SizeControl(c, r, t, off, draft, o, changed));
         y = Row(c, first, y, true, "Font Style", "style", draft, changed, (r, t, off) => StyleControl(c, r, t, off, draft, changed));
         Row(c, first, y, true, "Color", "color", draft, changed, (r, t, off) =>
         {
             string hex = draft().Color;
             int w = c.ColorButtonWidth(hex);
-            c.ColorButton(Canvas.Rect(r - w, t, w, c.ControlHeight), hex, o.OnColor, off);
+            RECT button = Canvas.Rect(r - w, t, w, c.ControlHeight);
+            // The draft is read again when Apply runs: a Save or preset switch may have replaced it meanwhile.
+            c.ColorButton(button, hex, () => o.ColorPicker.Open(c.ToWindow(button), draft().Color, picked =>
+            {
+                draft().Color = picked;
+                changed();
+            }), off);
         });
 
         int secondTop = first.Bottom + c.S(8);
@@ -125,16 +131,30 @@ internal static class StyleRows
         return y + height;
     }
 
-    private static void FontControl(Canvas c, int right, int top, bool off, StyleRowsOptions o)
+    private static void FontControl(Canvas c, int right, int top, bool off, Func<StyleDraft> draft, StyleRowsOptions o, Action changed)
     {
         int width = c.S(180), height = c.ControlHeight;
         RECT field = Canvas.Rect(right - width, top, width, height);
         c.TextField(field, o.FontBox, off, rightInset: c.S(16));
 
+        // The list hangs under the field and writes the pick to whichever draft is current when it is picked.
+        Action<string> pick = name =>
+        {
+            draft().Font = name;
+            o.FontBox.Text = name;
+            changed();
+        };
+        RECT anchor = c.ToWindow(field);
+        o.FontList.Bind(anchor, pick);
+
         // The combo arrow: a 22 px hit area inside the field's right edge.
         RECT arrow = Canvas.Rect(field.Right - c.S(24), top + c.S(2), c.S(22), height - c.S(4));
         c.SetDisabled(off);
-        bool hover = !off && c.Hit(arrow, o.OnFontList);
+        bool hover = !off && c.Hit(arrow, () =>
+        {
+            o.FontList.Open(anchor, "", pick);
+            o.FontBox.SelectAll();
+        });
         if (hover)
             c.Box(arrow, Canvas.Hover(c.Theme.P.Control), null, c.S(6));
         c.Caret(arrow.Left + (arrow.Right - arrow.Left) / 2, (arrow.Top + arrow.Bottom) / 2, c.S(4), c.Theme.Dim);

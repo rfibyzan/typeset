@@ -57,11 +57,14 @@ internal sealed unsafe class Canvas
     /// hidden, and nothing under one shows hover.
     /// </param>
     /// <param name="hideChildren">True while a popover is open: every <see cref="TextField"/> keeps its EDIT hidden.</param>
+    /// <param name="exemptBox">The one TextBox that stays usable while <paramref name="hideChildren"/> is set (<see cref="ISettingsPopover.AnchorBox"/>).</param>
     internal Canvas(nint dc, SettingsTheme theme, SettingsFonts fonts, HitTargets hits, POINT? mouse,
-        int originX, int originY, RECT clip, int width, int height, IReadOnlyList<RECT>? occluders = null, bool hideChildren = false)
+        int originX, int originY, RECT clip, int width, int height, IReadOnlyList<RECT>? occluders = null, bool hideChildren = false,
+        TextBox? exemptBox = null)
     {
         _occluders = occluders ?? [];
         HideChildren = hideChildren;
+        ExemptBox = exemptBox;
         Dc = dc;
         Theme = theme;
         Fonts = fonts;
@@ -84,6 +87,9 @@ internal sealed unsafe class Canvas
 
     /// <summary>True while a popover covers this canvas; child windows (EDITs) must stay hidden.</summary>
     public bool HideChildren { get; }
+
+    /// <summary>The TextBox a popover keeps visible while <see cref="HideChildren"/> is set, or null.</summary>
+    public TextBox? ExemptBox { get; }
 
     private Palette P => Theme.P;
 
@@ -111,11 +117,12 @@ internal sealed unsafe class Canvas
 
     /// <summary>
     /// True when a child window (EDIT) may be shown over <paramref name="r"/>: no popover is open, the whole rect is in
-    /// view, and it does not overlap the dirty bar or toast.
+    /// view, and it does not overlap the dirty bar or toast. While a popover is open only its <see cref="ExemptBox"/>
+    /// passes, so name the box in <paramref name="box"/> to ask about it.
     /// </summary>
-    public bool CanShowChild(RECT r)
+    public bool CanShowChild(RECT r, TextBox? box = null)
     {
-        if (HideChildren || !IsVisible(r))
+        if ((HideChildren && (box is null || box != ExemptBox)) || !IsVisible(r))
             return false;
         RECT w = ToWindow(r);
         foreach (RECT o in _occluders)
@@ -463,7 +470,7 @@ internal sealed unsafe class Canvas
             int lineHeight = S(16);
             int top = r.Top + (r.Bottom - r.Top - lineHeight) / 2;
             RECT inner = new() { Left = r.Left + S(8), Top = top, Right = r.Right - S(8) - rightInset, Bottom = top + lineHeight };
-            if (!disabled && CanShowChild(r))
+            if (!disabled && CanShowChild(r, box))
             {
                 box.Place(ToWindow(inner));
                 box.Show(true);

@@ -44,6 +44,11 @@ internal sealed unsafe class TextBox : IDisposable
     /// when it returns false, Esc goes on to the window: popover first, then the page, then revert.
     /// </summary>
     public event Func<bool>? Escape;
+    /// <summary>
+    /// A key press in the field, before the EDIT sees it (the font list uses Up and Down). Return true to swallow the
+    /// key. Enter and Esc have their own events and are not passed here; Ctrl+S is forwarded to the window.
+    /// </summary>
+    public event Func<int, bool>? KeyDown;
 
     public nint Handle => _hwnd;
 
@@ -174,6 +179,7 @@ internal sealed unsafe class TextBox : IDisposable
         Changed = null;
         Enter = null;
         Escape = null;
+        KeyDown = null;
     }
 
     private static bool CtrlDown() => GetKeyState(VK_CONTROL) < 0;
@@ -187,6 +193,8 @@ internal sealed unsafe class TextBox : IDisposable
             {
                 if (msg == WM_KEYDOWN)
                 {
+                    if ((int)wParam is not (VK_RETURN or VK_ESCAPE) && !(wParam == 'S' && CtrlDown()) && box.KeyDown?.Invoke((int)wParam) == true)
+                        return 0;
                     switch ((int)wParam)
                     {
                         case VK_RETURN:

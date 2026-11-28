@@ -25,8 +25,8 @@ internal sealed class BodyPage : ISettingsPage
             Sizes = FieldSteps.BodySizes,
             SizeFallback = "12",
             FontBox = _font,
-            OnFontList = () => { },
-            OnColor = () => { },
+            FontList = new FontPopup(window, _font),
+            ColorPicker = new ColorPopup(window),
         };
     }
 
@@ -136,5 +136,10 @@ internal sealed class BodyPage : ISettingsPage
         StyleRows.SyncFontBox(_font, Draft());
     }
 
-    public void Dispose() => _preview.Dispose();
+    public void Dispose()
+    {
+        _preview.Dispose();
+        _options.FontList.Dispose();
+        _options.ColorPicker.Dispose();
+    }
 }

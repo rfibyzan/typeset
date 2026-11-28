@@ -1,3 +1,5 @@
+using static Typeset.App.Win32.NativeMethods;
+
 namespace Typeset.App.Ui.Settings;
 
 /// <summary>
@@ -50,6 +52,48 @@ internal interface ISettingsPopover
 
     /// <summary>Esc while the popover is open. Usually closes it through <see cref="SettingsWindow.ClosePopover"/>.</summary>
     void OnEscape();
+
+    /// <summary>
+    /// One page TextBox that stays visible (and keeps its focus) while this popover is open: the field the popover is
+    /// anchored to and filters from, such as the font box under the font list. The popover must be drawn clear of the
+    /// field's rect; the toolkit keeps every other page TextBox hidden, and shows this one only when it is fully in
+    /// view and clear of the dirty bar and toast. A TextBox the popover owns is not declared here; it paints it with
+    /// <see cref="Canvas.TextField"/> on the window canvas.
+    /// </summary>
+    TextBox? AnchorBox => null;
+
+    /// <summary>
+    /// The popover was removed: closed, replaced by another one, or the window is being destroyed. Free what it holds
+    /// (bitmaps, fonts), hide TextBoxes it owns and release any mouse capture.
+    /// </summary>
+    void OnClosed() { }
+}
+
+/// <summary>
+/// A popover that wants the mouse beyond click targets: dragging on a wheel, or picking a pixel. The window captures
+/// the mouse while a drag or <see cref="SettingsWindow.BeginPointerCapture"/> is active, so moves and the release
+/// arrive even outside the window, and tells the popover if the capture is lost (<see cref="OnPointerCancel"/>).
+/// All points are window client coordinates (they may lie outside the window while captured).
+/// </summary>
+internal interface IPointerPopover : ISettingsPopover
+{
+    /// <summary>
+    /// A press, tested before click targets. Not captured yet: return true to start a drag (the window then captures
+    /// the mouse). Already captured (after <see cref="SettingsWindow.BeginPointerCapture"/>): the result is ignored.
+    /// </summary>
+    bool OnPointerDown(POINT p);
+
+    /// <summary>The mouse moved while captured.</summary>
+    void OnPointerMove(POINT p);
+
+    /// <summary>The button was released while captured. The popover ends the capture with <see cref="SettingsWindow.EndPointerCapture"/>.</summary>
+    void OnPointerUp(POINT p);
+
+    /// <summary>Another window took the capture (Alt+Tab, a dialog). Drop any drag or pick mode.</summary>
+    void OnPointerCancel();
+
+    /// <summary>The cursor to show at <paramref name="p"/>, or 0 for the window's default (hand over targets, arrow elsewhere).</summary>
+    nint GetCursor(POINT p);
 }
 
 /// <summary>A page that only shows its title and subtitle. Tasks 8 to 11 replace each one.</summary>
