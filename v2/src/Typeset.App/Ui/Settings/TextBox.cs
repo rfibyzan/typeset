@@ -222,9 +222,17 @@ internal sealed unsafe class TextBox : IDisposable
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // An exception escaping an UnmanagedCallersOnly procedure ends the process.
+            // An exception escaping an UnmanagedCallersOnly procedure ends the process; show it like the Settings WndProc does.
+            try
+            {
+                Toast.Show("Failed: " + ex.Message, ToastKind.Error);
+            }
+            catch (Exception)
+            {
+                // Nothing may escape this frame.
+            }
         }
         return DefSubclassProc(hwnd, msg, wParam, lParam);
     }

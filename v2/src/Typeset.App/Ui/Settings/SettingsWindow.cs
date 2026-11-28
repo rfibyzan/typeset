@@ -164,9 +164,17 @@ internal sealed unsafe partial class SettingsWindow
     {
         if (_session is null)
             return;
+        (string Name, PresetDraft Draft) before = (_session.Current, _session.Draft);
         _session.ExternalActivate(name);
+        // A color or font popover edits the old draft; once the draft is replaced, Apply would write into another preset.
+        if (_popover is ColorPopup or FontPopup && DraftReplaced(before, _session))
+            ClosePopover();
         NotifySessionChanged();
     }
+
+    /// <summary>True when the session now holds another preset, or the same one with different contents.</summary>
+    private static bool DraftReplaced((string Name, PresetDraft Draft) before, PresetSession now) =>
+        before.Name != now.Current || !before.Draft.SameAs(now.Draft);
 
     /// <summary>Tells every page the Draft was replaced, then repaints. Call after Session.Select, Reload, Save or Revert.</summary>
     public void NotifySessionChanged()
@@ -378,35 +386,42 @@ internal sealed unsafe partial class SettingsWindow
     private void ReleaseResources()
     {
         _ready = false;
-        // The popover goes first: it may hold the mouse capture, bitmaps or fonts, and hides TextBoxes it owns.
-        ISettingsPopover? popover = _popover;
-        _popover = null;
-        popover?.OnClosed();
-        EndPointerCapture();
-        _fontNames = null;
-        foreach (ISettingsPage page in _pages)
-            page.Dispose();
-        _pages = [];
-        foreach (TextBox box in _boxes)
-            box.Dispose();
-        _boxes.Clear();
-        _presetBar = null;
-        _nextBoxId = FirstTextBoxId;
-        _fonts?.Dispose();
-        _fonts = null;
-        if (_bigIcon != 0)
-            DestroyIcon(_bigIcon);
-        if (_smallIcon != 0)
-            DestroyIcon(_smallIcon);
-        _bigIcon = _smallIcon = 0;
-        _session = null;
-        _popover = null;
-        _hits.Clear();
-        _mouse = null;
-        _hoverRect = _pressedRect = null;
-        _trackingLeave = false;
-        _toastText = null;
-        _hwnd = 0;
+        try
+        {
+            // The popover goes first: it may hold the mouse capture, bitmaps or fonts, and hides TextBoxes it owns.
+            ISettingsPopover? popover = _popover;
+            _popover = null;
+            popover?.OnClosed();
+            EndPointerCapture();
+            _fontNames = null;
+            foreach (ISettingsPage page in _pages)
+                page.Dispose();
+            _pages = [];
+            foreach (TextBox box in _boxes)
+                box.Dispose();
+            _boxes.Clear();
+            _presetBar = null;
+            _nextBoxId = FirstTextBoxId;
+            _fonts?.Dispose();
+            _fonts = null;
+            if (_bigIcon != 0)
+                DestroyIcon(_bigIcon);
+            if (_smallIcon != 0)
+                DestroyIcon(_smallIcon);
+            _bigIcon = _smallIcon = 0;
+        }
+        finally
+        {
+            // The window is gone even if a Dispose above threw; a stale handle would make Open() skip creating a new one.
+            _session = null;
+            _popover = null;
+            _hits.Clear();
+            _mouse = null;
+            _hoverRect = _pressedRect = null;
+            _trackingLeave = false;
+            _toastText = null;
+            _hwnd = 0;
+        }
     }
 
     private void OnDpiChanged(uint dpi, RECT* suggested)
@@ -634,7 +649,10 @@ internal sealed unsafe partial class SettingsWindow
                 // Typeset AHK or the popup may have changed the INI while another window had the focus.
                 if ((wParam & 0xFFFF) != WA_INACTIVE && _session is { } session)
                 {
+                    (string Name, PresetDraft Draft) before = (session.Current, session.Draft);
                     session.Reload();
+                    if (_popover is ColorPopup or FontPopup && DraftReplaced(before, session))
+                        ClosePopover();
                     NotifySessionChanged();
                 }
                 break;

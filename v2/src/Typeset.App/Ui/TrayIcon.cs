@@ -17,9 +17,11 @@ internal sealed unsafe class TrayIcon : IDisposable
     private const uint IconId = 1;
     private const nuint ExitCommand = 1;
     private const uint CallbackMessage = WM_APP + 1;
+    private const string OpenSettingsMessage = "Typeset.v2.OpenSettings";
 
     private static TrayIcon? s_instance;
     private static uint s_taskbarCreated;
+    private static uint s_openSettings;
 
     private readonly Action _onLeftClick;
     private readonly Action _onExit;
@@ -35,6 +37,7 @@ internal sealed unsafe class TrayIcon : IDisposable
         _onLeftClick = onLeftClick;
         _onExit = onExit;
         s_taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
+        s_openSettings = RegisterWindowMessageW(OpenSettingsMessage);
 
         RegisterWindowClass(ClassName, &WndProc);
         _hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, ClassName, "Typeset", WS_POPUP, 0, 0, 0, 0, 0, 0, GetModuleHandleW(0), 0);
@@ -50,6 +53,21 @@ internal sealed unsafe class TrayIcon : IDisposable
 
     /// <summary>True once Explorer accepted the icon.</summary>
     public bool IsAdded => _added;
+
+    /// <summary>
+    /// Asks the instance that already runs to open Settings (a second launch). False when its tray window is not
+    /// there yet, for example while it is still starting.
+    /// </summary>
+    public static bool SignalRunningInstance()
+    {
+        nint target = FindWindowW(ClassName, null);
+        uint message = RegisterWindowMessageW(OpenSettingsMessage);
+        if (target == 0 || message == 0)
+            return false;
+        // Without this the running instance may not be allowed to bring Settings to the front.
+        AllowSetForegroundWindow(uint.MaxValue);
+        return PostMessageW(target, message, 0, 0) != 0;
+    }
 
     /// <summary>Adds the icon; called again after TaskbarCreated.</summary>
     private void Show()
@@ -131,6 +149,11 @@ internal sealed unsafe class TrayIcon : IDisposable
                         tray._onLeftClick();
                     else if (mouse == WM_RBUTTONUP)
                         tray.ShowMenu();
+                    return 0;
+                }
+                if (msg == s_openSettings && s_openSettings != 0)
+                {
+                    tray._onLeftClick();
                     return 0;
                 }
                 if (msg == s_taskbarCreated && s_taskbarCreated != 0)

@@ -154,7 +154,9 @@ internal sealed class AppSettingsPage : ISettingsPage
         }
 
         c.Text(new RECT { Left = card.Left + c.S(14), Top = y + c.S(4), Right = card.Right - c.S(14), Bottom = y + c.S(4) + c.S(14) },
-            "Click Edit, then press a new shortcut. Shortcuts already in use will be rejected with a warning.",
+            _recording >= 0
+                ? "Combos used by other apps can't be captured."
+                : "Click Edit, then press a new shortcut. Shortcuts already in use will be rejected with a warning.",
             c.Fonts.Small, t.P.Subtle, DT_LEFT | DT_END_ELLIPSIS);
         return card.Bottom;
     }

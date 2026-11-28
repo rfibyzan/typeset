@@ -38,7 +38,12 @@ internal static unsafe class Program
 
         using var instance = new Mutex(initiallyOwned: true, @"Local\Typeset.v2", out bool createdNew);
         if (!createdNew)
+        {
+            // A second launch opens Settings in the running instance; --tray means start quietly, so it does nothing.
+            if (!trayOnly)
+                TrayIcon.SignalRunningInstance();
             return 0;
+        }
 
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 

@@ -440,6 +440,12 @@ internal static unsafe partial class NativeMethods
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint RegisterWindowMessageW(string name);
 
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint FindWindowW(string className, string? windowName);
+
+    [LibraryImport("user32.dll")]
+    public static partial int AllowSetForegroundWindow(uint processId);
+
     [LibraryImport("user32.dll")]
     public static partial int GetSystemMetrics(int index);
 

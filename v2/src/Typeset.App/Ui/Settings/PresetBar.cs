@@ -212,6 +212,7 @@ internal sealed class PresetBar
 
     private void Rename(string old, string name)
     {
+        bool wasActive = Session.Active.Equals(old, StringComparison.OrdinalIgnoreCase);
         string? error = _w.Store.RenamePreset(old, name);
         if (error is not null)
         {
@@ -221,7 +222,11 @@ internal sealed class PresetBar
         _editing = false;
         _name.Show(false);
         Session.Reload();
-        Session.Select(name);
+        // Only a renamed active preset stays active; renaming another one must not switch the active preset.
+        if (wasActive)
+            Session.Select(name);
+        else
+            Session.Show(name);
         _w.NotifySessionChanged();
         _w.ShowToast($"Preset renamed to: {name}", ToastKind.Ok);
     }

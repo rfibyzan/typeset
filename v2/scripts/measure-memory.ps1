@@ -1,5 +1,6 @@
-# Memory gate for the published Typeset.exe: idle working set, after 5 popup open/close cycles, and after one Settings
-# open/close cycle. All three must be < 15 MB. The working set while Settings is open is reported only.
+# Memory gate for the published Typeset.exe: idle working set, after 5 popup open/close cycles, and after 3 Settings
+# open/close cycles (GDI and USER object counts are reported after each). All three must be < 15 MB. The working set
+# while Settings is open is reported only.
 #
 # Safety: the machine is in use (Word, browser). The script
 #   - works on a temp INI copy whose shortcuts are all remapped to Ctrl+Alt+Shift+F-keys, so it neither collides with
@@ -23,6 +24,7 @@ public static class Kb {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr hProcess, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
     public const uint UP = 2;
@@ -129,21 +131,36 @@ $f.Add_Shown({ $f.Activate() })
     $afterMB = $app.WorkingSet64 / 1MB
     'After {0} popup cycles + 5 s: {1:N2} MB' -f $Cycles, $afterMB
 
-    # Settings cycle: Menu combo opens it, 2 s, WM_CLOSE to its window (class Typeset.v2.Settings), 5 s, measure.
-    Require-Foreground $hostPid 'the test host window'
-    [Kb]::Chord([byte[]]@($VK_CTRL, $VK_ALT, $VK_SHIFT), $VK_F10)
-    Start-Sleep -Seconds 2
-    $settings = [Kb]::FindOwned('Typeset.v2.Settings', [uint32]$app.Id)
-    if ($settings -eq [IntPtr]::Zero) { throw 'Aborted: Settings window did not open. WM_CLOSE was not sent.' }
-    $app.Refresh()
-    $openMB = $app.WorkingSet64 / 1MB
-    'While Settings is open (informational): {0:N2} MB' -f $openMB
-    [void][Kb]::PostMessageW($settings, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
-    Start-Sleep -Seconds 5
-    if ([Kb]::FindOwned('Typeset.v2.Settings', [uint32]$app.Id) -ne [IntPtr]::Zero) { throw 'Settings window did not close.' }
-    $app.Refresh()
-    $settingsMB = $app.WorkingSet64 / 1MB
-    'After Settings open/close + 5 s: {0:N2} MB' -f $settingsMB
+    # Settings cycles: Menu combo opens it, 2 s, WM_CLOSE to its window (class Typeset.v2.Settings), 5 s, measure.
+    # GDI and USER object counts after each close; a rise of more than 2 between cycle 1 and 3 is a warning only.
+    $settingsCycles = 3
+    $gdi = @(); $usr = @(); $settingsMBs = @()
+    for ($i = 1; $i -le $settingsCycles; $i++) {
+        if (-not (Wait-Foreground $hostPid 1500)) {
+            [void][Kb]::SetForegroundWindow($hostProc.MainWindowHandle)
+            if (-not (Wait-Foreground $hostPid 3000)) { throw "Aborted: test host is not foreground before Settings cycle $i. No key was sent." }
+        }
+        Require-Foreground $hostPid 'the test host window'
+        [Kb]::Chord([byte[]]@($VK_CTRL, $VK_ALT, $VK_SHIFT), $VK_F10)
+        Start-Sleep -Seconds 2
+        $settings = [Kb]::FindOwned('Typeset.v2.Settings', [uint32]$app.Id)
+        if ($settings -eq [IntPtr]::Zero) { throw "Aborted: Settings window did not open on cycle $i. WM_CLOSE was not sent." }
+        $app.Refresh()
+        if ($i -eq 1) { $openMB = $app.WorkingSet64 / 1MB; 'While Settings is open (informational): {0:N2} MB' -f $openMB }
+        [void][Kb]::PostMessageW($settings, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+        Start-Sleep -Seconds 5
+        if ([Kb]::FindOwned('Typeset.v2.Settings', [uint32]$app.Id) -ne [IntPtr]::Zero) { throw "Settings window did not close on cycle $i." }
+        $app.Refresh()
+        $settingsMBs += $app.WorkingSet64 / 1MB
+        $gdi += [Kb]::GetGuiResources($app.Handle, 0)
+        $usr += [Kb]::GetGuiResources($app.Handle, 1)
+        '  settings cycle {0}: {1:N2} MB, GDI objects {2}, USER objects {3}' -f $i, $settingsMBs[-1], $gdi[-1], $usr[-1]
+    }
+    $settingsMB = $settingsMBs[-1]
+    'After Settings open/close x{0} + 5 s: {1:N2} MB' -f $settingsCycles, $settingsMB
+    if (($gdi[-1] - $gdi[0]) -gt 2 -or ($usr[-1] - $usr[0]) -gt 2) {
+        'WARNING: GDI/USER object count grew by more than 2 between cycle 1 and {0} (GDI {1}->{2}, USER {3}->{4}); possible leak.' -f $settingsCycles, $gdi[0], $gdi[-1], $usr[0], $usr[-1]
+    }
 
     $pass = ($idleMB -lt $LimitMB) -and ($afterMB -lt $LimitMB) -and ($settingsMB -lt $LimitMB)
     $verdict = if ($pass) { 'PASS' } else { 'FAIL' }

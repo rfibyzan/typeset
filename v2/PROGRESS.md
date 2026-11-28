@@ -23,12 +23,13 @@ Published NativeAOT binary, this machine, 2026-11-29. Memory runs use `--tray` (
 
 | Check | Result | Budget |
 |---|---:|---|
-| `Typeset.exe` size | 2.34 MB (2,457,600 bytes) | |
+| `Typeset.exe` size | 2.36 MB (2,476,032 bytes) | |
 | Publish warnings | 1 known (see section 3), no AOT/trim warnings | none other |
-| Idle working set, 10 s after start, popup never shown | 0.20 to 0.21 MB (2 runs, after the startup trim) | < 15 MB |
-| Working set after 5 popup open/Esc cycles + 5 s | 1.67 to 1.73 MB (2 runs) | < 15 MB |
-| Working set while Settings is open (2 s after opening) | 10.05 to 10.06 MB (2 runs), informational | none |
-| Working set after Settings open, close, + 5 s | 1.90 to 1.94 MB (2 runs) | < 15 MB |
+| Idle working set, 10 s after start, popup never shown | 0.20 MB (after the startup trim) | < 15 MB |
+| Working set after 5 popup open/Esc cycles + 5 s | 1.68 MB | < 15 MB |
+| Working set while Settings is open (2 s after opening) | 10.04 MB, informational | none |
+| Working set after 3 Settings open/close cycles, each + 5 s | 1.88, 1.79, 2.64 MB (cycles 1 to 3) | < 15 MB |
+| GDI / USER objects after each Settings close (`GetGuiResources`) | GDI 26, 26, 26; USER 18, 18, 18 (no drift; warning if cycle 3 exceeds cycle 1 by more than 2) | none |
 | Working set after a Word action (format, caption, heading) + toast | human check pending | < 15 MB |
 
 Before the startup trim, idle was 14.10, 13.41 and 13.40 MB (3 runs), about 1 MB under the budget.
@@ -56,6 +57,28 @@ Needs the user's Word, so none of these were run by the agent. All are **human c
 | 4 | External INI edit of `ActivePreset` with Notepad while v2 runs; next Ctrl+Shift+F uses the new preset | human check pending |
 | 5 | Typeset AHK running shows the "Shortcuts in use" toast | human check pending |
 | 6 | Delete the INI copy and start again: new file with BOM and defaults, AHK 1.0.17 can open it | human check pending |
+
+Plan 2 manual checks per task (Tasks 8 to 11). Rows marked `agent-verified (synthetic input)` were driven by an agent with
+synthetic input (see `.superpowers/sdd/2026-11-28-typeset-v2-settings/task-8..11-report.md`); a real-hands run is still
+`human check pending`.
+
+| Task | Check | Status |
+|---|---|---|
+| 8 | Preset bar: create, rename and delete a preset; `[PresetKeys]` follows (letter kept on rename, freed on delete) | agent-verified (synthetic input), human check pending |
+| 8 | Switching presets with unsaved edits shows the Cancel / Discard / Save prompt | agent-verified (synthetic input), human check pending |
+| 8 | Renaming a preset that is not the active one leaves the active preset alone | agent-verified (synthetic input) for Core (`PresetSession.Show`); UI path human check pending |
+| 9 | Color popover: type `cons` in the font filter, swatch click, Apply, Cancel, click outside; eyedropper | agent-verified (synthetic input), human check pending |
+| 9 | Color popover and font popover close when a popup pick or window re-activation replaces the draft | human check pending |
+| 9 | Hex field accepts `rrggbb` without `#` and writes `#rrggbb` | human check pending (Core `TryParseHex` covered by unit test) |
+| 10 | Kode Figure spacing: edit the caption spacing and check the packed `Captions_Kode` Gambar line | agent-verified (synthetic input), human check pending |
+| 11 | Format shortcut changed to Ctrl+Shift+K works in Word; Ctrl+Shift+T is rejected as already in use | agent-verified (synthetic input), human check pending |
+| 11 | Export, Reset, Import round trip keeps the preset letters | agent-verified (synthetic input), human check pending |
+| 11 | Alt+F4 during recording keeps the window open and ends recording | agent-verified (synthetic input), human check pending |
+| 11 | Second launch of `Typeset.exe` (no `--tray`) opens Settings in the running instance; with `--tray` it does nothing | agent-verified (published exe, temp INI), human check pending |
+
+Recorder note: a combo that another app already registered never reaches the recorder (Windows delivers it to that
+app), so "Failed to bind shortcut" is reachable only through a race between recording and registering. While recording,
+Settings shows the hint "Combos used by other apps can't be captured."
 
 Also pending, collected during review:
 
