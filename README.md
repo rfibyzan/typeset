@@ -16,9 +16,9 @@ each applied only when its toggle is on.
 - **Preset switcher popup**: `Win+Shift+Z` opens a focused preset picker that closes itself when you click away.
 - **Global shortcuts**: fully remappable from Settings; conflicts are
   rejected with a warning.
-- **Auto-update**: checks GitHub on launch, downloads in the background
-  while you keep working, then self-installs on restart without touching
-  your `typeset.ini`.
+- **Auto-update**: checks GitHub shortly after launch and every 15
+  minutes, downloads in the background, verifies size and SHA-256, then
+  installs and restarts without touching your `typeset.ini`.
 - **Preset backup**: Export saves presets to a JSON file, Import merges
   one back. Keep the file in a cloud drive to share presets between
   PCs, free, no account needed.
