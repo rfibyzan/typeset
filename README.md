@@ -57,17 +57,17 @@ launch. `View Changelog` opens the release notes on GitHub.
 
 ## Fonts
 
-The UI uses Geist and JetBrains Mono from `ui/fonts/` (web). The same
-Geist files are bundled under `assets/fonts/` (SIL Open Font License,
-see `OFL.txt`) and registered automatically to the user font store on
-first run, so native notifications render in the identical typeface.
-No admin rights needed and nothing is installed system-wide.
+The Settings window uses Geist, bundled under `assets/fonts/` (SIL Open
+Font License, see `OFL.txt`). It is registered to the per-user font
+store on first run; no admin rights needed and nothing is installed
+system-wide.
 
 ## For maintainers
 
-- Source of truth: `doc-formatter.ahk` (AutoHotkey v2) + `ui/`.
-- Bump `APP_VERSION`, compile 64-bit with Ahk2Exe, zip
-  `Typeset.exe` + `WebView2Loader.dll` + `64bit/` + `ui/`,
-  publish a GitHub release, then point `update.json` at it.
-- See `release/RELEASE.md` for the step-by-step checklist and
-  `CHANGELOG.md` for version history.
+- Typeset 2.x is a native Windows app in `v2/` (C#, .NET 8 NativeAOT,
+  Win32/GDI, no WebView). Build with `powershell -File v2\scripts\publish.ps1`;
+  tests: `dotnet test v2\tests\Typeset.Core.Tests`.
+- Release: `v2\scripts\package.ps1`, then follow `v2\RELEASE.md`
+  (GitHub release first, `update.json` last).
+- The AutoHotkey 1.x sources are in git history and the `v1.0.x` tags.
+- `CHANGELOG.md` has the version history.
