@@ -26,6 +26,11 @@ if ($bad) { throw ("Unexpected warnings:`n" + ($bad -join "`n")) }
 # The linker's native .pdb is not governed by DebugType; the shipped artifact is the exe alone.
 Get-ChildItem $out -Filter *.pdb | Remove-Item -Force
 $exe = Join-Path $out 'Typeset.exe'
+$fontsOut = Join-Path $out 'assets\fonts'
+New-Item -ItemType Directory -Force $fontsOut | Out-Null
+$fontsSrc = Join-Path (Split-Path -Parent $v2) 'assets\fonts'
+Copy-Item (Join-Path $fontsSrc '*.ttf') $fontsOut
+Copy-Item (Join-Path $fontsSrc 'OFL.txt') $fontsOut
 if (-not (Test-Path $exe)) { throw "Typeset.exe missing from $out" }
 '{0}: {1:N2} MB' -f $exe, ((Get-Item $exe).Length / 1MB)
-Get-ChildItem $out -File | ForEach-Object { '  {0}  {1:N0} bytes' -f $_.Name, $_.Length }
+Get-ChildItem $out -File -Recurse | ForEach-Object { '  {0}  {1:N0} bytes' -f $_.FullName.Substring($out.Length + 1), $_.Length }

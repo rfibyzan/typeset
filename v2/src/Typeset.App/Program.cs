@@ -53,6 +53,10 @@ internal static unsafe class Program
             return 0;
         }
 
+        // Neither may throw: a failed cleanup or font registration must not stop the app.
+        try { LegacyCleanup.Run(AppContext.BaseDirectory); } catch (Exception) { }
+        try { AppFonts.Install(AppContext.BaseDirectory); } catch (Exception) { }
+
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
         var store = new TypesetStore(new IniFile(iniPath));
