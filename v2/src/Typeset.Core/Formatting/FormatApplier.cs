@@ -4,7 +4,11 @@ namespace Typeset.Core;
 
 public static class FormatApplier
 {
-    public static void ApplyPreset(IFormatTarget t, PresetConfig c)
+    /// <summary>
+    /// Port of ApplyPresetToWord. With <paramref name="inline"/> (Smart Inline Format on and only part of one paragraph
+    /// selected) only font, size, style and color are applied, so the paragraph keeps its alignment and spacing.
+    /// </summary>
+    public static void ApplyPreset(IFormatTarget t, PresetConfig c, bool inline = false)
     {
         Validate(c.Use, c.Size, c.Before, c.After);
         var u = c.Use;
@@ -12,6 +16,7 @@ public static class FormatApplier
         if (u.Contains("size")) t.FontSize = Num(c.Size);
         if (u.Contains("style")) Style(t, c.Style);
         if (u.Contains("color")) t.FontColor = WordColor.FromHex(c.Color);
+        if (inline) return;
         if (u.Contains("align")) t.Alignment = Align(c.Align, 0);
         if (u.Contains("before")) t.SpaceBefore = Num(c.Before);
         if (u.Contains("after")) t.SpaceAfter = Num(c.After);

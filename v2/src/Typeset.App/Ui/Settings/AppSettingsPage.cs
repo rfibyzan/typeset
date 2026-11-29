@@ -120,11 +120,25 @@ internal sealed class AppSettingsPage : ISettingsPage
     private int PaintAlwaysOnTop(Canvas c, int top)
     {
         int rowHeight = RowHeight(c);
-        RECT card = Canvas.Rect(0, top, c.Width, c.S(1) + rowHeight + c.S(1));
+        RECT card = Canvas.Rect(0, top, c.Width, c.S(1) + rowHeight + c.S(1) + rowHeight + c.S(1));
         c.Card(card);
-        RowLabel(c, card, top + c.S(1), rowHeight, "Always on Top");
+        int switchLeft = card.Right - c.S(14) - c.S(28);
+        int y = top + c.S(1);
+        RowLabel(c, card, y, rowHeight, "Always on Top");
         bool on = Store.AlwaysOnTop;
-        c.Switch(Canvas.Rect(card.Right - c.S(14) - c.S(28), top + c.S(1), c.S(28), rowHeight), on, () => SetAlwaysOnTop(!on));
+        c.Switch(Canvas.Rect(switchLeft, y, c.S(28), rowHeight), on, () => SetAlwaysOnTop(!on));
+
+        y += rowHeight;
+        c.Divider(card.Left + c.S(1), card.Right - c.S(1), y);
+        y += c.S(1);
+        // As in 1.0.17: a partial selection gets font, size, style and color only.
+        RECT label = new() { Left = card.Left + c.S(14), Top = y, Right = switchLeft - c.S(10), Bottom = y + rowHeight };
+        c.Text(label, "Smart Inline Format", c.Fonts.BodyMedium, c.Theme.P.Text);
+        int nameWidth = c.TextWidth("Smart Inline Format", c.Fonts.BodyMedium);
+        c.Text(new RECT { Left = label.Left + nameWidth + c.S(6), Top = y, Right = label.Right, Bottom = label.Bottom },
+            "· partial selection keeps paragraph spacing", c.Fonts.Small, c.Theme.Dim);
+        bool inline = Store.SmartInline;
+        c.Switch(Canvas.Rect(switchLeft, y, c.S(28), rowHeight), inline, () => SetSmartInline(!inline));
         return card.Bottom;
     }
 
@@ -248,6 +262,12 @@ internal sealed class AppSettingsPage : ISettingsPage
     {
         Store.SetAlwaysOnTop(on);
         _w.ApplyAppearance();
+    }
+
+    private void SetSmartInline(bool on)
+    {
+        Store.SetSmartInline(on);
+        _w.Invalidate();
     }
 
     // ---- shortcut recording -----------------------------------------------------------------------------------

@@ -8,6 +8,11 @@ public sealed partial class TypesetStore
 
     public void SetAlwaysOnTop(bool on) => _ini.Write("Settings", "AlwaysOnTop", on ? "1" : "0");
 
+    /// <summary>Smart Inline Format (1.0.16+). On unless the INI says 0; a missing key is not written, as in 1.0.17.</summary>
+    public bool SmartInline => _ini.Read("Settings", "SmartInline", "1") != "0";
+
+    public void SetSmartInline(bool on) => _ini.Write("Settings", "SmartInline", on ? "1" : "0");
+
     public void SetTheme(bool dark) => _ini.Write("Settings", "Theme", dark ? "dark" : "light");
 
     public void SetShortcut(ShortcutId id, string display)

@@ -221,6 +221,19 @@ public class StoreEditingTests : IDisposable
     }
 
     [Fact]
+    public void SmartInline_DefaultsOn_WithoutWritingTheKey()
+    {
+        var (s, ini, _) = Make();
+        Assert.True(s.SmartInline);
+        Assert.Equal("", ini.Read("Settings", "SmartInline"));
+        s.SetSmartInline(false);
+        Assert.False(s.SmartInline);
+        Assert.Equal("0", ini.Read("Settings", "SmartInline"));
+        s.SetSmartInline(true);
+        Assert.Equal("1", ini.Read("Settings", "SmartInline"));
+        Assert.True(s.SmartInline);
+    }
+    [Fact]
     public void Reset_RecreatesDefaults()
     {
         var (s, _, path) = Make();

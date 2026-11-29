@@ -193,4 +193,19 @@ public class FormatApplierTests
         Assert.Equal("after", ex.Field);
         Assert.Empty(bad.Calls);
     }
+
+    [Fact]
+    public void Preset_Inline_AppliesCharacterFormatOnly()
+    {
+        var t = new RecordingTarget();
+        FormatApplier.ApplyPreset(t, Preset(spacing: "1.5", align: "Justify", style: "b", before: "6", after: "6"), inline: true);
+        Assert.Equal(["FontName", "FontSize", "Bold", "Italic", "FontColor"], t.Names);
+    }
+
+    [Fact]
+    public void Preset_Inline_StillValidates()
+    {
+        Assert.Throws<InvalidPresetValueException>(() =>
+            FormatApplier.ApplyPreset(new RecordingTarget(), Preset(after: "x"), inline: true));
+    }
 }

@@ -36,7 +36,29 @@ internal sealed class TypesetActions(TypesetStore store, Action<string, ToastKin
         if (!IsValid(PresetInvalid(name), target => FormatApplier.ApplyPreset(target, config)))
             return;
 
-        ApplyToSelection("Typeset: " + name, target => FormatApplier.ApplyPreset(target, config), "Format applied: " + name);
+        bool smartInline = store.SmartInline;
+        bool inline = false;
+        bool applied;
+        try
+        {
+            using WordSession? word = WordSession.TryAttach();
+            applied = word is not null;
+            if (word is not null)
+            {
+                // 1.0.17 checks after the character format is set; the selection is the same either way.
+                inline = smartInline && word.IsInlineSelection();
+                using (word.UndoRecord("Typeset: " + name))
+                    FormatApplier.ApplyPreset(word.Selection, config, inline);
+            }
+        }
+        catch (Exception)
+        {
+            applied = false;
+        }
+        if (!applied)
+            toast(SelectTextFirst, ToastKind.Error);
+        else
+            toast((inline ? "Format applied (inline): " : "Format applied: ") + name, ToastKind.Ok);
     }
 
     public void Caption(CaptionKind kind)

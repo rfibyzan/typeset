@@ -39,6 +39,33 @@ internal sealed class WordSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// Port of 1.0.17 IsInlineSelection (without the setting check): true when the selection is not empty, lies in one
+    /// paragraph and does not cover all of it (the paragraph mark aside). Any Word failure counts as not inline.
+    /// </summary>
+    public bool IsInlineSelection()
+    {
+        try
+        {
+            int start = ToInt(SelectionObject.Get("Start"));
+            int end = ToInt(SelectionObject.Get("End"));
+            if (start == end)
+                return false;
+            using Dispatch paragraphs = SelectionObject.GetObject("Paragraphs");
+            if (ToInt(paragraphs.Get("Count")) != 1)
+                return false;
+            using Dispatch paragraph = paragraphs.GetObject("Item", 1);
+            using Dispatch range = paragraph.GetObject("Range");
+            return start > ToInt(range.Get("Start")) || end < ToInt(range.Get("End")) - 1;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static int ToInt(object? value) => Convert.ToInt32(value, System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>Selection.Style = wdStyle (a WdBuiltinStyle id such as -1 Normal, -2 Heading 1).</summary>
     public void SetSelectionStyle(int wdStyle) => SelectionObject.Set("Style", wdStyle);
 

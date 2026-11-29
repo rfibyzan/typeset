@@ -15,7 +15,9 @@ Goal: replace the AutoHotkey Typeset 1.0.17 with a native exe that idles under *
 
 **Plan 3 (done):** auto-update (`UpdateService` with curl download, SHA-256 and size check, out-of-process apply script, Update Available card, rail dot, changelog link), Geist font registration, cleanup of old WebView files, release 2.0.0 packaging (v2\scripts\package.ps1, v2\RELEASE.md).
 
-**Status: 2.0.0 ready to publish, pending the human checks in section 2.**
+**Status: 2.0.0 ready to publish. Word cases 1-6 and Smart Inline were run in real Word by the agent; the rest of section 2 is still for a human.**
+
+**Parity with 1.0.16/1.0.17:** Smart Inline Format (Settings toggle, `SmartInline` key) was missing from v2 and was ported before release. The other 1.0.16/1.0.17 changes (caption and heading line spacing, heading styling, caption font style, Win+Shift+Z/X defaults) were already in v2.
 
 ---
 
@@ -34,7 +36,7 @@ Published NativeAOT binary, this machine, 2026-11-29. Memory runs use `--tray` (
 | Working set while Settings is open (2 s after opening) | 10.04 MB, informational | none |
 | Working set after 3 Settings open/close cycles, each + 5 s | 1.80, 2.63, 1.78 MB (Plan 3 run, cycles 1 to 3; Settings open 9.75 MB) | < 15 MB |
 | GDI / USER objects after each Settings close (`GetGuiResources`) | GDI 26, 26, 26; USER 18, 18, 18 (no drift; warning if cycle 3 exceeds cycle 1 by more than 2) | none |
-| Working set after a Word action (format, caption, heading) + toast | human check pending | < 15 MB |
+| Working set after a Word action (format, caption, heading) + toast | 0.22 MB (47-check Word run, 4 s after the last toast) | < 15 MB |
 
 Before the startup trim, idle was 14.10, 13.41 and 13.40 MB (3 runs), about 1 MB under the budget.
 
@@ -65,12 +67,13 @@ Plan 3 checks:
 
 | # | Case | Status |
 |---|---|---|
-| 1 | Preset flow: Laprak paragraph; `S` + Ctrl+Shift+F on a code block; `D` + Ctrl+Shift+F on an inline code word; then `A` | human check pending |
-| 2 | Caption Table/Figure picks up the per-caption 1.5 spacing from `Captions_Laprak` Gambar | human check pending |
-| 3 | Heading cycler applies the heading font from the preset | human check pending |
-| 4 | External INI edit of `ActivePreset` with Notepad while v2 runs; next Ctrl+Shift+F uses the new preset | human check pending |
-| 5 | Typeset AHK running shows the "Shortcuts in use" toast | human check pending |
-| 6 | Delete the INI copy and start again: new file with BOM and defaults, AHK 1.0.17 can open it | human check pending |
+| 1 | Preset flow: Laprak paragraph; `S` + Ctrl+Shift+F on a code block; `D` + Ctrl+Shift+F on an inline code word; then `A` | agent-verified in real Word 2026-11-29 (published exe, Word started by the test, temp INI with shortcuts on Ctrl+Alt+Shift+F7..F11, keys sent with keybd_event, results read back through COM) |
+| 2 | Caption Table/Figure picks up the per-caption 1.5 spacing from `Captions_Laprak` Gambar | agent-verified in real Word 2026-11-29 (published exe, Word started by the test, temp INI with shortcuts on Ctrl+Alt+Shift+F7..F11, keys sent with keybd_event, results read back through COM) |
+| 3 | Heading cycler applies the heading font from the preset | agent-verified in real Word 2026-11-29 (published exe, Word started by the test, temp INI with shortcuts on Ctrl+Alt+Shift+F7..F11, keys sent with keybd_event, results read back through COM); +1, +2 and back to Normal |
+| 4 | External INI edit of `ActivePreset` with Notepad while v2 runs; next Ctrl+Shift+F uses the new preset | agent-verified in real Word 2026-11-29 (published exe, Word started by the test, temp INI with shortcuts on Ctrl+Alt+Shift+F7..F11, keys sent with keybd_event, results read back through COM) (WritePrivateProfileString while running) |
+| 5 | Typeset AHK running shows the "Shortcuts in use" toast | agent-verified: another process held the Format combo, the error toast showed for about 3 s. A running AHK may use its keyboard hook instead of RegisterHotKey, which is still a human check |
+| 6 | Delete the INI copy and start again: new file with BOM and defaults, AHK 1.0.17 can open it | agent-verified: UTF-16 LE BOM, defaults written, AutoHotkey v2 IniRead returns Theme, Format and CaptionTabel Font |
+| 12 | Smart Inline Format (1.0.16+ setting, on by default, `[Settings] SmartInline`): Kode on one word inside a Laprak paragraph changes only the word; the whole paragraph selected gets the full format; with SmartInline=0 a partial selection gets the paragraph format too | agent-verified in real Word 2026-11-29 (published exe, Word started by the test, temp INI with shortcuts on Ctrl+Alt+Shift+F7..F11, keys sent with keybd_event, results read back through COM) |
 
 Plan 2 manual checks per task (Tasks 8 to 11). Rows marked `agent-verified (synthetic input)` were driven by an agent with
 synthetic input (see `.superpowers/sdd/2026-11-28-typeset-v2-settings/task-8..11-report.md`); a real-hands run is still
