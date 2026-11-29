@@ -3,6 +3,24 @@
 All notable changes to Typeset, newest first.
 Version numbers follow the in-app `APP_VERSION`.
 
+## [2.0.0]
+
+### Changed
+
+- Typeset is now a native Windows app (C#, NativeAOT, Win32/GDI). No
+  WebView2 and no AutoHotkey runtime: one 3 MB exe whose idle working
+  set stays well under 15 MB.
+- Updating from 1.0.x keeps `typeset.ini` (presets, captions, headings,
+  shortcuts, popup letters). Old `ui\`, `64bit\` and
+  `WebView2Loader.dll` are removed on first start.
+- Updates are checked against `update.json` every 15 minutes; the
+  download is checked for size and SHA-256 before it is installed.
+
+### Same as 1.0.17
+
+- Presets, preset popup, Table/Figure captions, Heading Cycler with
+  heading styling, Smart Inline Format, shortcut recorder, JSON
+  export/import, light and dark theme, Always on Top.
 ## [1.0.17]
 
 ### Added

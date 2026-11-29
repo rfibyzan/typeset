@@ -1,12 +1,12 @@
 name: Build Typeset
 
-# Compile Typeset.exe di runner Windows dan bungkus jadi zip rilis.
-# - Setiap push/PR/manual: hasil zip tersedia sebagai artifact.
-# - Push tag vX.Y.Z: zip juga diunggah ke GitHub Release (draft).
+# Typeset 2.x (v2/, C# NativeAOT): unit test setiap push/PR. Rilis 2.x dibuat lokal dengan v2\scripts\package.ps1
+# (lihat v2\RELEASE.md), bukan oleh workflow ini.
+# Build AHK 1.0.x lama tetap jalan sebagai artifact saja. Tag v* tidak lagi memicu workflow ini, supaya zip AHK
+# tidak pernah diunggah ke rilis 2.x.
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -14,6 +14,17 @@ permissions:
   contents: write
 
 jobs:
+  v2-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Test Typeset.Core
+        shell: pwsh
+        run: dotnet test v2/tests/Typeset.Core.Tests --nologo
+
   build:
     runs-on: windows-latest
     steps:
@@ -77,9 +88,3 @@ jobs:
           name: Typeset-${{ steps.pkg.outputs.version }}
           path: release/Typeset-${{ steps.pkg.outputs.version }}/
 
-      - name: Unggah ke draft release (khusus tag)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: ${{ steps.pkg.outputs.zip }}
