@@ -1,8 +1,10 @@
 using System.Runtime.InteropServices;
 using Typeset.App.Ui;
 using Typeset.App.Ui.Settings;
+using Typeset.App.Update;
 using Typeset.App.Word;
 using Typeset.Core;
+using Typeset.Core.Update;
 using static Typeset.App.Win32.NativeMethods;
 
 namespace Typeset.App;
@@ -21,8 +23,13 @@ internal static unsafe class Program
                 ShowError("--ini needs a file path, for example:\n\nTypeset.exe --ini \"C:\\Folder\\typeset.ini\"");
                 return 2;
             }
+            if (!TryResolveUpdateUrl(args, out string? updateUrl))
+            {
+                ShowError("--update-url needs a URL, for example:\n\nTypeset.exe --update-url \"file:///C:/Test/update.json\"");
+                return 2;
+            }
             bool trayOnly = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
-            return Run(iniPath, trayOnly);
+            return Run(iniPath, trayOnly, updateUrl);
         }
         catch (Exception ex)
         {
@@ -32,7 +39,8 @@ internal static unsafe class Program
     }
 
     /// <param name="trayOnly"><c>--tray</c>: start in the notification area without opening Settings.</param>
-    private static int Run(string iniPath, bool trayOnly)
+    /// <param name="updateUrl"><c>--update-url</c> (dev only): replaces the manifest URL and also allows file:/// packages.</param>
+    private static int Run(string iniPath, bool trayOnly, string? updateUrl)
     {
         ComNative.EnsureSta();
 
@@ -89,6 +97,18 @@ internal static unsafe class Program
         // Exit from the tray quits at once, even with unsaved edits in Settings (no prompt).
         using var tray = new TrayIcon(settings.Open, () => PostQuitMessage(0));
 
+        // confirmThenRun: for now it runs the download at once. Task 4 replaces it with the Settings
+        // unsaved-changes prompt and stopping the shortcut recorder.
+        IReadOnlyList<string> packagePrefixes = updateUrl is null
+            ? [UpdateEndpoints.PackagePrefix]
+            : [UpdateEndpoints.PackagePrefix, "file:///"];
+        using var updates = new UpdateService(ShowToast, run => run(), updateUrl ?? UpdateEndpoints.ManifestUrl,
+            packagePrefixes, devControl: updateUrl is not null);
+        // Same exit as the tray's Exit: the loop ends and the using declarations remove the icon, release the
+        // hotkeys' window and the mutex. The install script waits for this process before it copies and relaunches.
+        updates.ExitRequested += () => PostQuitMessage(0);
+        updates.Start();
+
         if (!trayOnly)
             settings.Open();
 
@@ -144,6 +164,32 @@ internal static unsafe class Program
             return true;
         }
         path = Path.Combine(AppContext.BaseDirectory, "typeset.ini");
+        return true;
+    }
+
+    /// <summary>
+    /// <c>--update-url &lt;url&gt;</c> or <c>--update-url=&lt;url&gt;</c>, for local update tests. Null when absent;
+    /// false when the flag has no value (or the next argument is another flag).
+    /// </summary>
+    private static bool TryResolveUpdateUrl(string[] args, out string? url)
+    {
+        url = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            string? value = null;
+            if (args[i].Equals("--update-url", StringComparison.OrdinalIgnoreCase))
+                value = i + 1 < args.Length ? args[i + 1] : "";
+            else if (args[i].StartsWith("--update-url=", StringComparison.OrdinalIgnoreCase))
+                value = args[i]["--update-url=".Length..];
+            if (value is null)
+                continue;
+
+            value = value.Trim();
+            if (value == "" || value.StartsWith("--", StringComparison.Ordinal))
+                return false;
+            url = value;
+            return true;
+        }
         return true;
     }
 }
