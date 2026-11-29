@@ -5,6 +5,7 @@ Order matters: the zip must be downloadable before `update.json` points at it. 1
 
 The merge in step 3 brings `v2/` onto `main` alongside the AutoHotkey sources, which stay on `main` untouched until you decide to remove them (a later cleanup, not part of 2.0.0). `update.json` must not change in any merge before the GitHub release zip is live.
 
+0. Gate: all human checks in `v2/PROGRESS.md` section 2 pass (Word cases 1-6, and #10 Geist on a machine without it). Then run #9: point a copied 1.0.15 install's update at a local manifest built from `release\update-2.0.0.json` before pushing `update.json`. Step 4 moves every public 1.0.15 user to v2 and is one-way.
 1. On `v2-csharp`, run `powershell -File v2\scripts\package.ps1`. It publishes, stages `release\Typeset-2.0.0\`
    (`Typeset.exe`, `assets\fonts\` with the TTFs and `OFL.txt`), refuses to continue if any `*.ini` is present, zips it to
    `release\Typeset-2.0.0.zip` (top folder inside) and prints the size, the SHA-256 and the `update.json` text. The same
@@ -22,3 +23,7 @@ Do not edit the size or hash by hand. If the zip is rebuilt, regenerate `update.
 - Start an installed 1.0.x copy, wait for the Update Available card, and update. It must relaunch as v2 (legacy `ui\`,
   `64bit\` and `WebView2Loader.dll` are removed on first start, `typeset.ini` is untouched).
 - On v2, "Check for updates" must say "You are up to date."
+
+## Rollback
+
+A fix ships as 2.0.1. Reverting update.json only stops new installs from being offered 2.0.0; it never downgrades a copy that already updated.

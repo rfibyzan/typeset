@@ -56,16 +56,15 @@ internal static class CurlProcess
 
     /// <summary>
     /// Starts curl writing <paramref name="url"/> to <paramref name="file"/>, refusing anything larger than
-    /// <paramref name="maxSize"/> when it is above 0. The caller owns the process.
+    /// <paramref name="maxSize"/> (64 MB when that is 0). The caller owns the process.
     /// </summary>
     public static Process? StartDownload(string url, string file, long maxSize, string protocols)
     {
         var args = new List<string> { "-L", "--fail", "--silent", "--show-error", "--proto", protocols, "--proto-redir", protocols };
-        if (maxSize > 0)
-        {
-            args.Add("--max-filesize");
-            args.Add(maxSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
+        // No size in the manifest: still cap the download at 64 MB.
+        long cap = maxSize > 0 ? maxSize : 64L * 1024 * 1024;
+        args.Add("--max-filesize");
+        args.Add(cap.ToString(System.Globalization.CultureInfo.InvariantCulture));
         args.AddRange(["-o", file, url]);
         return Start(args, redirectOutput: false);
     }

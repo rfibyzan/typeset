@@ -30,7 +30,10 @@ internal static unsafe partial class AppFonts
             string source = Path.Combine(exeDir, "assets", "fonts");
             if (!Directory.Exists(source))
                 return;
-            string userFonts = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "", "Microsoft", "Windows", "Fonts");
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrEmpty(localAppData))
+                return;
+            string userFonts = Path.Combine(localAppData, "Microsoft", "Windows", "Fonts");
             try { Directory.CreateDirectory(userFonts); } catch (Exception) { }
 
             foreach (string file in Directory.EnumerateFiles(source, "*.ttf"))

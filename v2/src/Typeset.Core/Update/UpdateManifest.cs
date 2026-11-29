@@ -54,6 +54,9 @@ public sealed record UpdateManifest(string Version, string Url, string Notes, lo
                 sha = hex.ToLowerInvariant();
             }
 
+            // Remote packages must be pinned by hash; only the dev-only file: packages may omit it.
+            if (sha is null && !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return null;
+
             return new UpdateManifest(version, url, notes, size, sha);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)

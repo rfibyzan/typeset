@@ -44,18 +44,32 @@ public class UpdateManifestTests
         Assert.Equal(1234, m.Size);
         Assert.Equal(Sha.ToLowerInvariant(), m.Sha256);
 
-        var bare = UpdateManifest.Parse($"{{\"version\":\"2.0.1\",\"url\":\"{GoodUrl}\",\"size\":\"abc\"}}", Allowed);
+        var bare = UpdateManifest.Parse($"{{\"version\":\"2.0.1\",\"url\":\"{GoodUrl}\",\"size\":\"abc\",\"sha256\":\"{Sha}\"}}", Allowed);
         Assert.NotNull(bare);
         Assert.Equal("", bare!.Notes);
         Assert.Equal(0, bare.Size);
-        Assert.Null(bare.Sha256);
+        Assert.Equal(Sha.ToLowerInvariant(), bare.Sha256);
     }
 
     [Fact]
     public void Parse_Bom()
     {
-        var m = UpdateManifest.Parse($"\uFEFF{{\"version\":\"2.0.1\",\"url\":\"{GoodUrl}\"}}", Allowed);
+        var m = UpdateManifest.Parse($"\uFEFF{{\"version\":\"2.0.1\",\"url\":\"{GoodUrl}\",\"sha256\":\"{Sha}\"}}", Allowed);
         Assert.NotNull(m);
+    }
+
+    [Fact]
+    public void Parse_HttpsRequiresSha()
+    {
+        Assert.Null(UpdateManifest.Parse($"{{\"version\":\"2.0.1\",\"url\":\"{GoodUrl}\"}}", Allowed));
+    }
+
+    [Fact]
+    public void Parse_FileUrlNeedsNoSha()
+    {
+        var m = UpdateManifest.Parse("{\"version\":\"2.0.1\",\"url\":\"file:///C:/t/T.zip\"}", new[] { "file:///" });
+        Assert.NotNull(m);
+        Assert.Null(m!.Sha256);
     }
 
     [Theory]
@@ -95,7 +109,7 @@ public class UpdateManifestTests
     [Fact]
     public void Parse_SizeStringStrict()
     {
-        var m = UpdateManifest.Parse($"{{\"version\":\"2.0.1\",\"url\":\"{GoodUrl}\",\"size\":\"-5\"}}", Allowed);
+        var m = UpdateManifest.Parse($"{{\"version\":\"2.0.1\",\"url\":\"{GoodUrl}\",\"size\":\"-5\",\"sha256\":\"{Sha}\"}}", Allowed);
         Assert.Equal(0, m!.Size);
     }
 

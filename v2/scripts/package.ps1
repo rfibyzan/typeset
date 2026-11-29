@@ -8,6 +8,12 @@ if ($props -notmatch '<Version>([^<]+)</Version>') { throw 'No <Version> in Dire
 $ver = $Matches[1]
 if ($ver.Contains('-')) { throw "Version '$ver' is a pre-release; set a final <Version> first" }
 
+$ErrorActionPreference = 'Continue'
+dotnet test (Join-Path $v2 'tests\Typeset.Core.Tests')
+$testCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($testCode -ne 0) { throw "Core tests failed ($testCode); not packaging" }
+
 & (Join-Path $PSScriptRoot 'publish.ps1')
 if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw "publish.ps1 failed ($LASTEXITCODE)" }
 

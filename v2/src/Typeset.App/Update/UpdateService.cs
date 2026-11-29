@@ -93,7 +93,19 @@ internal sealed unsafe class UpdateService : IDisposable
     /// <summary>The install script is running; the app must exit through its normal path so the bat can copy.</summary>
     public event Action? ExitRequested;
 
-    private static string TempDir => Path.Combine(Path.GetTempPath(), "Typeset_update");
+    // cmd metacharacters in the staging path would make the apply script unbuildable, so fall back to a folder
+    // under LOCALAPPDATA when %TEMP% contains one.
+    private static readonly string TempDir = ChooseTempDir();
+
+    private static string ChooseTempDir()
+    {
+        string temp = Path.GetTempPath();
+        if (temp.IndexOfAny("\"%&^|<>!".ToCharArray()) < 0)
+            return Path.Combine(temp, "Typeset_update");
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return string.IsNullOrEmpty(local) ? Path.Combine(temp, "Typeset_update") : Path.Combine(local, "Typeset", "update");
+    }
+
     private static string ZipPath(string version) => Path.Combine(TempDir, $"Typeset-{version}.zip");
     private static string StagePath(string version) => Path.Combine(TempDir, $"stage-{version}");
 
@@ -102,6 +114,15 @@ internal sealed unsafe class UpdateService : IDisposable
     {
         SetTimer(_hwnd, FirstCheckTimer, FirstCheckDelayMs, 0);
         SetTimer(_hwnd, RepeatTimer, RepeatMs, 0);
+        // A finished install leaves its zip and stage behind (the old process cannot delete them); nothing is downloading yet.
+        try
+        {
+            if (Directory.Exists(TempDir))
+                DeleteStale();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     public void CheckNow(bool manual)
@@ -343,7 +364,7 @@ internal sealed unsafe class UpdateService : IDisposable
     {
         if (ready.Gen != _downloadGen || Offer is not { } offer || Phase != UpdatePhase.Installing)
             return;
-        if (ready.Payload is null || Environment.ProcessPath is not { } exe)
+        if (ready.Payload is null)
         {
             Fail(offer);
             return;
@@ -351,7 +372,8 @@ internal sealed unsafe class UpdateService : IDisposable
         try
         {
             string bat = Path.Combine(TempDir, "update_apply.bat");
-            string script = ApplyScript.Build(Environment.ProcessId, ready.Payload, AppContext.BaseDirectory, exe);
+            string script = ApplyScript.Build(Environment.ProcessId, ready.Payload, AppContext.BaseDirectory,
+                Path.Combine(AppContext.BaseDirectory, "Typeset.exe"));
             File.WriteAllText(bat, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
             var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
@@ -368,7 +390,14 @@ internal sealed unsafe class UpdateService : IDisposable
                 return;
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+        catch (ArgumentException)
+        {
+            // ApplyScript refuses a path with a cmd metacharacter; retrying can never succeed.
+            Fail(offer);
+            _toast("Typeset can't update itself from this folder. Download the new version from GitHub.", ToastKind.Error);
+            return;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
             or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             Fail(offer);

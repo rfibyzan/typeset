@@ -13,7 +13,7 @@ Goal: replace the AutoHotkey Typeset 1.0.17 with a native exe that idles under *
 
 **Plan 2 (done):** native Settings window with preset bar (new, rename, delete), Body Text (popup-letter row, preview), Caption & Heading, font list, color picker with eyedropper, and a Settings page (shortcut recorder, theme, Always on Top, JSON export/import, reset). Tray left click and the Menu shortcut open Settings. Settings opens at startup unless `--tray`. Toasts go in-window only while Settings is the foreground window.
 
-**Plan 3 (done):** auto-update (`UpdateService` with curl download, SHA-256 and size check, out-of-process apply script, Update Available card, rail dot, changelog link), Geist font registration, cleanup of old WebView files, release 2.0.0 packaging (2\scripts\package.ps1, 2\RELEASE.md).
+**Plan 3 (done):** auto-update (`UpdateService` with curl download, SHA-256 and size check, out-of-process apply script, Update Available card, rail dot, changelog link), Geist font registration, cleanup of old WebView files, release 2.0.0 packaging (v2\scripts\package.ps1, v2\RELEASE.md).
 
 **Status: 2.0.0 ready to publish, pending the human checks in section 2.**
 
@@ -25,8 +25,8 @@ Published NativeAOT binary, this machine, 2026-11-29. Memory runs use `--tray` (
 
 | Check | Result | Budget |
 |---|---:|---|
-| `Typeset.exe` size | 2.99 MB (3,131,392 bytes) | |
-| `Typeset-2.0.0.zip` | 1,577,291 bytes (exe + Geist TTFs + OFL); SHA-256 `ebfc943b29fd907461e32ddad0b0ccc93e01d637cb0f78bc57e8bdeabe2ae102` for this build (`package.ps1` regenerates it) | |
+| `Typeset.exe` size | 2.99 MB (3,140,096 bytes) | |
+| `Typeset-2.0.0.zip` | 1,580,827 bytes (exe + Geist TTFs + OFL); SHA-256 `629b3f151b28b48e10f05e86bf128a6bbf2d985f248958cce722cdead66a321e` for this build (`package.ps1` regenerates it) | |
 | Publish warnings | 1 known (see section 3), no AOT/trim warnings | none other |
 | Idle working set, 10 s after start, popup never shown | 0.20 MB (after the startup trim) | < 15 MB |
 | Idle working set after the update check (local manifest offering 9.9.9, `--update-url`) | 0.22 MB | < 15 MB |
@@ -61,6 +61,7 @@ Plan 3 checks:
 | 8 | Real GitHub update path once 2.0.0 is published (see `v2\RELEASE.md`) | human check pending |
 | 9 | Update from an actual 1.0.15 / 1.0.17 install through its own updater | human check pending |
 | 10 | Geist on a machine that does not have it installed | human check pending |
+| 11 | Dirty preset (unsaved edit) -> Update -> relaunch: the edit must be in the INI. Also try Save from the dirty bar while the update downloads | agent-verified (published exe in a temp install, local --update-url offering 9.9.9: dirty Line Spacing 1.15, Update, Save in the prompt, relaunched, INI holds 1.15; stale zip/stage removed at startup); human check pending |
 
 | # | Case | Status |
 |---|---|---|
