@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Typeset.App.Update;
 using Typeset.Core;
 using Typeset.Core.Editing;
 using static Typeset.App.Win32.NativeMethods;
@@ -29,6 +30,7 @@ internal sealed unsafe partial class SettingsWindow
 
     private const nuint ToastTimer = 1;
     private const nuint PulseTimer = 2;
+    private const nuint UpdateTimer = 3;
     private const int FirstTextBoxId = 100;
 
     private static SettingsWindow? s_instance;
@@ -37,6 +39,7 @@ internal sealed unsafe partial class SettingsWindow
     private readonly TypesetStore _store;
     private readonly HotkeyHost _hotkeys;
     private readonly Action _openPopup;
+    private UpdateService? _updates;
 
     private nint _hwnd;
     private bool _creating;
@@ -107,6 +110,33 @@ internal sealed unsafe partial class SettingsWindow
             SetTimer(_hwnd, PulseTimer, 66, 0);
         else
             KillTimer(_hwnd, PulseTimer);
+    }
+
+    /// <summary>The update service the card, rail dot and version line read. Set once by Program; null when updates are unavailable.</summary>
+    public UpdateService? Updates
+    {
+        get => _updates;
+        set => _updates = value;
+    }
+
+    /// <summary>True from creation until destruction, including while minimized or hidden.</summary>
+    public bool IsOpen => _hwnd != 0;
+
+    /// <summary>Ends an active shortcut recording (restoring the hotkeys). A no-op when not recording.</summary>
+    public void StopRecording() => CaptureLost?.Invoke();
+
+    /// <summary>
+    /// Runs the update animation timer only while the window exists and a download or install is in progress.
+    /// It has its own timer id so the shortcut recorder's pulse cannot stop it.
+    /// </summary>
+    public void SyncUpdateTimer()
+    {
+        if (_hwnd == 0)
+            return;
+        if (_updates is { Phase: UpdatePhase.Downloading or UpdatePhase.Installing })
+            SetTimer(_hwnd, UpdateTimer, 66, 0);
+        else
+            KillTimer(_hwnd, UpdateTimer);
     }
 
     /// <summary>True while the window exists, is shown and is not minimized.</summary>
@@ -352,6 +382,7 @@ internal sealed unsafe partial class SettingsWindow
         _pages = CreatePages();
         _pages[_activePage].OnActivated(true);
         _ready = true;
+        SyncUpdateTimer();
 
         ShowWindow(_hwnd, SW_SHOW);
         SetForegroundWindow(_hwnd);
@@ -656,7 +687,7 @@ internal sealed unsafe partial class SettingsWindow
                     NotifySessionChanged();
                 }
                 break;
-            case WM_TIMER when (nuint)wParam == PulseTimer:
+            case WM_TIMER when (nuint)wParam == PulseTimer || (nuint)wParam == UpdateTimer:
                 Invalidate();
                 return 0;
             case WM_TIMER when (nuint)wParam == ToastTimer:

@@ -245,6 +245,9 @@ internal static unsafe partial class NativeMethods
         }
     }
 
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint ShellExecuteW(nint hwnd, string operation, string file, string? parameters, string? directory, int show);
+
     [LibraryImport("kernel32.dll")]
     public static partial nint GetModuleHandleW(nint moduleName);
 

@@ -2,6 +2,7 @@ using System.Text;
 using Typeset.App.Win32;
 using Typeset.Core;
 using Typeset.Core.Editing;
+using Typeset.Core.Update;
 using static Typeset.App.Win32.NativeMethods;
 
 namespace Typeset.App.Ui.Settings;
@@ -13,7 +14,6 @@ namespace Typeset.App.Ui.Settings;
 /// </summary>
 internal sealed class AppSettingsPage : ISettingsPage
 {
-    private const string VersionText = "Typeset v2.0.0-dev";
     private const string Filter = "JSON (*.json)";
 
     private static readonly string[] ThemeLabels = ["Light", "Dark"];
@@ -32,10 +32,12 @@ internal sealed class AppSettingsPage : ISettingsPage
     private readonly string[] _combos = new string[Rows.Length];
     private int _recording = -1;
     private RECT _resetCard;
+    private readonly UpdateCard _updateCard;
 
     public AppSettingsPage(SettingsWindow window)
     {
         _w = window;
+        _updateCard = new UpdateCard(window);
         RefreshCombos();
     }
 
@@ -60,6 +62,9 @@ internal sealed class AppSettingsPage : ISettingsPage
 
         int y = c.PageTitle(top, "Settings", "Shortcuts and app info.") + c.S(8);
         int gap = c.S(6);
+        int cardBottom = _updateCard.Paint(c, y);
+        if (cardBottom > y)
+            y = cardBottom + gap;
         y = PaintTheme(c, y) + gap;
         y = PaintAlwaysOnTop(c, y) + gap;
         y = PaintShortcuts(c, y) + gap;
@@ -67,8 +72,34 @@ internal sealed class AppSettingsPage : ISettingsPage
         y = PaintReset(c, y) + c.S(8);
 
         int height = c.S(16);
-        c.Text(new RECT { Left = 0, Top = y, Right = c.Width, Bottom = y + height }, VersionText, c.Fonts.MonoSmall, c.Theme.P.Subtle, DT_CENTER);
+        PaintVersionLine(c, y, height);
         return y + height + c.S(4);
+    }
+
+    /// <summary>.app-ver: <c>Typeset v&lt;ver&gt; • View Changelog • Check for updates</c>, centered; the two links are underlined and turn accent on hover.</summary>
+    private void PaintVersionLine(Canvas c, int top, int height)
+    {
+        SettingsTheme t = c.Theme;
+        nint plain = c.Fonts.MonoSmall, link = c.Fonts.MonoSmallUnderline;
+        string head = $"Typeset v{AppVersion.Current} • ";
+        const string changelog = "View Changelog", check = "Check for updates";
+        int headWidth = c.TextWidth(head, plain), sepWidth = c.TextWidth(" • ", plain);
+        int changelogWidth = c.TextWidth(changelog, link), checkWidth = c.TextWidth(check, link);
+        int x = Math.Max(0, (c.Width - (headWidth + changelogWidth + sepWidth + checkWidth)) / 2);
+
+        c.Text(new RECT { Left = x, Top = top, Right = x + headWidth, Bottom = top + height }, head, plain, t.P.Subtle);
+        x += headWidth;
+        x = VersionLink(c, x, top, height, changelog, changelogWidth, () => UpdateCard.OpenChangelog(_w.Updates?.Offer, _w.Hwnd)) + sepWidth;
+        c.Text(new RECT { Left = x - sepWidth, Top = top, Right = x, Bottom = top + height }, " • ", plain, t.P.Subtle);
+        VersionLink(c, x, top, height, check, checkWidth, () => _w.Updates?.CheckNow(true));
+    }
+
+    private static int VersionLink(Canvas c, int x, int top, int height, string text, int width, Action onClick)
+    {
+        RECT r = new() { Left = x, Top = top, Right = x + width, Bottom = top + height };
+        bool hover = c.Hit(r, onClick);
+        c.Text(r, text, c.Fonts.MonoSmallUnderline, hover ? c.Theme.P.Accent : c.Theme.P.Subtle);
+        return r.Right;
     }
 
     private static int RowHeight(Canvas c) => c.S(6) + c.ControlHeight + c.S(6);

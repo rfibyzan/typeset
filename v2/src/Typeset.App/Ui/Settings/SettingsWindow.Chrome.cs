@@ -192,6 +192,8 @@ internal sealed unsafe partial class SettingsWindow
         else if (hover)
             c.Box(r, Canvas.Hover(t.Panel2), null, S(10));
         int ink = active ? t.P.Accent : hover ? t.P.Text : t.Dim;
+        if (index == RailButtons.Length - 1 && !active && _updates is { ShouldShowCard: true })
+            PaintRailDot(c, r);
 
         int box = S(17);
         int x = r.Left + (r.Right - r.Left - box) / 2, y = r.Top + (r.Bottom - r.Top - box) / 2;
@@ -213,6 +215,15 @@ internal sealed unsafe partial class SettingsWindow
                 PaintGear(c, x + box / 2, y + box / 2, box, ink, active ? t.P.Panel : hover ? Canvas.Hover(t.Panel2) : t.Panel2);
                 break;
         }
+    }
+
+    /// <summary>The .rail-dot: 7 px, 4 px out past the button's top-right corner, ringed in the rail's color.</summary>
+    private void PaintRailDot(Canvas c, RECT r)
+    {
+        int dot = S(7), ring = S(2);
+        int left = r.Right + S(4) - dot, top = r.Top - S(4);
+        c.Ellipse(new RECT { Left = left - ring, Top = top - ring, Right = left + dot + ring, Bottom = top + dot + ring }, _theme.Panel2, null);
+        c.Ellipse(new RECT { Left = left, Top = top, Right = left + dot, Bottom = top + dot }, _theme.Danger, null);
     }
 
     /// <summary>A solid cog: a disc with eight square teeth and a hole the color of the button behind it.</summary>

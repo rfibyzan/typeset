@@ -34,6 +34,8 @@ internal sealed class SettingsFonts : IDisposable
         Mono = MonoFont(11, FW_NORMAL);
         MonoSemibold = MonoFont(11, FW_SEMIBOLD);
         MonoSmall = MonoFont(10, FW_NORMAL);
+        MonoSmallUnderline = Add(Fonts.FromPixels(ToDevice(10), FW_NORMAL, s_monoFace, underline: true));
+        UpdateTitle = Sans(12.5, FW_BOLD);
     }
 
     public uint Dpi { get; }
@@ -63,6 +65,11 @@ internal sealed class SettingsFonts : IDisposable
     public nint MonoSemibold { get; }
     /// <summary>.kbd, mono 10 px.</summary>
     public nint MonoSmall { get; }
+
+    /// <summary>The version line's links, mono 10 px underlined.</summary>
+    public nint MonoSmallUnderline { get; }
+    /// <summary>.upd-title, 12.5 px bold.</summary>
+    public nint UpdateTitle { get; }
 
     private nint Sans(double px, int weight) => Add(Fonts.FromPixels(ToDevice(px), weight, s_sansFace!));
 

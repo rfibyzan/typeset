@@ -97,8 +97,19 @@ internal static unsafe class Program
         // Exit from the tray quits at once, even with unsaved edits in Settings (no prompt).
         using var tray = new TrayIcon(settings.Open, () => PostQuitMessage(0));
 
-        // confirmThenRun: for now it runs the download at once. Task 4 replaces it with the Settings
-        // unsaved-changes prompt and stopping the shortcut recorder.
+        // confirmThenRun: stop shortcut recording first; with Settings open and a dirty preset, ask Save / Discard / Cancel
+        // and run only after Save or Discard. Otherwise run at once.
+        void ConfirmThenRun(Action run)
+        {
+            if (settings is not { IsOpen: true })
+            {
+                run();
+                return;
+            }
+            settings.StopRecording();
+            settings.ConfirmUnsaved(run);
+        }
+
         IReadOnlyList<string> packagePrefixes = updateUrl is null
             ? [UpdateEndpoints.PackagePrefix]
             : [UpdateEndpoints.PackagePrefix, "file:///"];
@@ -106,7 +117,7 @@ internal static unsafe class Program
         UpdateService? updates = null;
         try
         {
-            updates = new UpdateService(ShowToast, run => run(), updateUrl ?? UpdateEndpoints.ManifestUrl,
+            updates = new UpdateService(ShowToast, ConfirmThenRun, updateUrl ?? UpdateEndpoints.ManifestUrl,
                 packagePrefixes, devControl: updateUrl is not null);
         }
         catch (Exception)
@@ -118,6 +129,15 @@ internal static unsafe class Program
             // Same exit as the tray's Exit: the loop ends and the using declarations remove the icon, release the
             // hotkeys' window and the mutex. The install script waits for this process before it copies and relaunches.
             updates.ExitRequested += () => PostQuitMessage(0);
+            // A closed Settings window shows nothing; an open one repaints and starts or stops its animation timer.
+            updates.Changed += () =>
+            {
+                if (settings is not { IsOpen: true })
+                    return;
+                settings.SyncUpdateTimer();
+                settings.Invalidate();
+            };
+            settings.Updates = updates;
             updates.Start();
         }
 
