@@ -3,6 +3,8 @@
 Order matters: the zip must be downloadable before `update.json` points at it. 1.0.x installs poll `update.json` on
 `main`, so the last step is the one that makes the release visible to users.
 
+The merge in step 3 brings `v2/` onto `main` alongside the AutoHotkey sources, which stay on `main` untouched until you decide to remove them (a later cleanup, not part of 2.0.0). `update.json` must not change in any merge before the GitHub release zip is live.
+
 1. On `v2-csharp`, run `powershell -File v2\scripts\package.ps1`. It publishes, stages `release\Typeset-2.0.0\`
    (`Typeset.exe`, `assets\fonts\` with the TTFs and `OFL.txt`), refuses to continue if any `*.ini` is present, zips it to
    `release\Typeset-2.0.0.zip` (top folder inside) and prints the size, the SHA-256 and the `update.json` text. The same
@@ -13,7 +15,7 @@ Order matters: the zip must be downloadable before `update.json` points at it. 1
 4. On `main`, replace `update.json` with the contents of `release\update-2.0.0.json` and push. Installed copies pick it
    up within 15 minutes (or on "Check for updates").
 
-Do not edit the size or hash by hand. If the zip is rebuilt, regenerate `update.json` from the new output.
+Do not edit the size or hash by hand. If the zip is rebuilt, regenerate `update.json` from the new output. If the zip is rebuilt after `update.json` was already pushed, re-upload the zip and update `size` and `sha256` together in `update.json`; until both match, installs reject the download.
 
 ## After publishing
 

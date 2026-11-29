@@ -6,6 +6,7 @@ $root = Split-Path -Parent $v2
 $props = Get-Content (Join-Path $v2 'Directory.Build.props') -Raw
 if ($props -notmatch '<Version>([^<]+)</Version>') { throw 'No <Version> in Directory.Build.props' }
 $ver = $Matches[1]
+if ($ver.Contains('-')) { throw "Version '$ver' is a pre-release; set a final <Version> first" }
 
 & (Join-Path $PSScriptRoot 'publish.ps1')
 if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { throw "publish.ps1 failed ($LASTEXITCODE)" }
@@ -40,17 +41,23 @@ try {
     }
 } finally { $za.Dispose() }
 
+$za = [IO.Compression.ZipFile]::OpenRead($zip)
+try {
+    $names = @($za.Entries | ForEach-Object { $_.FullName })
+    $badEntry = $names | Where-Object { -not $_.StartsWith("$name/") -or $_.EndsWith('.ini', 'OrdinalIgnoreCase') }
+    if ($badEntry) { throw ("Unexpected zip entries:`n" + ($badEntry -join "`n")) }
+    if ($names -notcontains "$name/Typeset.exe") { throw "$name/Typeset.exe missing from the zip" }
+} finally { $za.Dispose() }
+
 $size = (Get-Item $zip).Length
 $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-$json = @"
-{
-  "version": "$ver",
-  "url": "https://github.com/rfibyzan/typeset/releases/download/v$ver/$name.zip",
-  "notes": "Typeset 2.0: native rewrite. No WebView, idles under 15 MB, built-in updates.",
-  "size": $size,
-  "sha256": "$sha"
-}
-"@
+$json = [ordered]@{
+    version = $ver
+    url     = "https://github.com/rfibyzan/typeset/releases/download/v$ver/$name.zip"
+    notes   = 'Typeset 2.0: native rewrite. No WebView, idles under 15 MB, built-in updates.'
+    size    = $size
+    sha256  = $sha
+} | ConvertTo-Json
 $jsonPath = Join-Path $rel "update-$ver.json"
 [IO.File]::WriteAllText($jsonPath, $json + "`n", (New-Object Text.UTF8Encoding($false)))
 ''

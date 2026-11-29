@@ -26,7 +26,7 @@ Published NativeAOT binary, this machine, 2026-11-29. Memory runs use `--tray` (
 | Check | Result | Budget |
 |---|---:|---|
 | `Typeset.exe` size | 2.99 MB (3,131,392 bytes) | |
-| `Typeset-2.0.0.zip` | 1,577,286 bytes (exe + Geist TTFs + OFL); SHA-256 `d2dcfa248698273932b3125ee8bde22ca23be9ebb60cefdc0c1db8f981573de1` for this build (`package.ps1` regenerates it) | |
+| `Typeset-2.0.0.zip` | 1,577,291 bytes (exe + Geist TTFs + OFL); SHA-256 `ebfc943b29fd907461e32ddad0b0ccc93e01d637cb0f78bc57e8bdeabe2ae102` for this build (`package.ps1` regenerates it) | |
 | Publish warnings | 1 known (see section 3), no AOT/trim warnings | none other |
 | Idle working set, 10 s after start, popup never shown | 0.20 MB (after the startup trim) | < 15 MB |
 | Idle working set after the update check (local manifest offering 9.9.9, `--update-url`) | 0.22 MB | < 15 MB |

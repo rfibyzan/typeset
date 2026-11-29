@@ -13,7 +13,7 @@ public class UpdateManifestTests
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Directory.Build.props"))) dir = dir.Parent;
-        Assert.NotNull(dir);
+        Assert.True(dir != null, "Directory.Build.props not found above the test assembly");
         var props = File.ReadAllText(Path.Combine(dir!.FullName, "Directory.Build.props"));
         var m = System.Text.RegularExpressions.Regex.Match(props, "<Version>([^<]+)</Version>");
         Assert.True(m.Success);

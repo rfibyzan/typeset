@@ -1,3 +1,5 @@
+> Superseded for 2.x - see v2/RELEASE.md. Kept for the 1.0.x history.
+
 # Typeset release guide
 
 How to ship an update so installed apps offer it automatically.
