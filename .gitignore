@@ -4,3 +4,4 @@ release/Typeset-*/
 Typeset.exe
 .worktrees/
 .superpowers/
+release/update-*.json

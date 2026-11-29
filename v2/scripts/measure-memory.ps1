@@ -1,4 +1,5 @@
-# Memory gate for the published Typeset.exe: idle working set, after 5 popup open/close cycles, and after 3 Settings
+# Memory gate for the published Typeset.exe: idle working set (taken 10 s after start, so after the first update check at 3 s
+# against a local manifest that offers 9.9.9, which makes the Update Available card state live), after 5 popup open/close cycles, and after 3 Settings
 # open/close cycles (GDI and USER object counts are reported after each). All three must be < 15 MB. The working set
 # while Settings is open is reported only.
 #
@@ -98,13 +99,17 @@ $f.Add_Shown({ $f.Activate() })
     if ($hostProc.MainWindowTitle -notlike 'Typeset memory*') { throw 'Host window did not appear.' }
     $hostPid = $hostProc.Id
 
-    $app = Start-Process $Exe -ArgumentList '--tray', '--ini',"`"$ini`"" -PassThru
+    $manifest = Join-Path $tmp 'update.json'
+    $zipUrl = ([Uri](Join-Path $tmp 'Typeset-9.9.9.zip')).AbsoluteUri
+    [IO.File]::WriteAllText($manifest, '{"version":"9.9.9","url":"' + $zipUrl + '","notes":"memory test","size":1}')
+    $manifestUrl = ([Uri]$manifest).AbsoluteUri
+    $app = Start-Process $Exe -ArgumentList '--tray', '--ini',"`"$ini`"", '--update-url', $manifestUrl -PassThru
     Start-Sleep -Seconds 10
     if ($app.HasExited) { throw "Typeset exited early with code $($app.ExitCode)." }
 
     $app.Refresh()
     $idleMB = $app.WorkingSet64 / 1MB
-    'Idle working set (10 s after start): {0:N2} MB' -f $idleMB
+    'Idle working set (10 s after start, after the update check found 9.9.9): {0:N2} MB' -f $idleMB
 
     # Bring the host window to the front, then verify before any hotkey.
     [void][Kb]::SetForegroundWindow($hostProc.MainWindowHandle)

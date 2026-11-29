@@ -1,0 +1,22 @@
+# Publishing Typeset 2.0.0
+
+Order matters: the zip must be downloadable before `update.json` points at it. 1.0.x installs poll `update.json` on
+`main`, so the last step is the one that makes the release visible to users.
+
+1. On `v2-csharp`, run `powershell -File v2\scripts\package.ps1`. It publishes, stages `release\Typeset-2.0.0\`
+   (`Typeset.exe`, `assets\fonts\` with the TTFs and `OFL.txt`), refuses to continue if any `*.ini` is present, zips it to
+   `release\Typeset-2.0.0.zip` (top folder inside) and prints the size, the SHA-256 and the `update.json` text. The same
+   text is written to `release\update-2.0.0.json`. Nothing under `release\` is committed.
+2. Create the GitHub release `v2.0.0` on `rfibyzan/typeset` and upload `release\Typeset-2.0.0.zip` as an asset. Check that
+   `https://github.com/rfibyzan/typeset/releases/download/v2.0.0/Typeset-2.0.0.zip` downloads.
+3. Merge `v2-csharp` into `main`.
+4. On `main`, replace `update.json` with the contents of `release\update-2.0.0.json` and push. Installed copies pick it
+   up within 15 minutes (or on "Check for updates").
+
+Do not edit the size or hash by hand. If the zip is rebuilt, regenerate `update.json` from the new output.
+
+## After publishing
+
+- Start an installed 1.0.x copy, wait for the Update Available card, and update. It must relaunch as v2 (legacy `ui\`,
+  `64bit\` and `WebView2Loader.dll` are removed on first start, `typeset.ini` is untouched).
+- On v2, "Check for updates" must say "You are up to date."

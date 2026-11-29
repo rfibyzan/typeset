@@ -1,6 +1,6 @@
 # Typeset v2: Progress Handoff
 
-Snapshot taken 2026-11-29, after Plan 2 (native Settings window), Task 12 (publish and memory gate).
+Snapshot taken 2026-11-29, after Plan 3 (auto-update, Geist, legacy cleanup, release 2.0.0 packaging).
 
 | | |
 |---|---|
@@ -13,7 +13,9 @@ Goal: replace the AutoHotkey Typeset 1.0.17 with a native exe that idles under *
 
 **Plan 2 (done):** native Settings window with preset bar (new, rename, delete), Body Text (popup-letter row, preview), Caption & Heading, font list, color picker with eyedropper, and a Settings page (shortcut recorder, theme, Always on Top, JSON export/import, reset). Tray left click and the Menu shortcut open Settings. Settings opens at startup unless `--tray`. Toasts go in-window only while Settings is the foreground window.
 
-**Plan 3 still covers:** auto-update (Update Available card, rail dot, changelog link), Geist font registration, cleanup of old WebView files, release 2.0.0.
+**Plan 3 (done):** auto-update (`UpdateService` with curl download, SHA-256 and size check, out-of-process apply script, Update Available card, rail dot, changelog link), Geist font registration, cleanup of old WebView files, release 2.0.0 packaging (2\scripts\package.ps1, 2\RELEASE.md).
+
+**Status: 2.0.0 ready to publish, pending the human checks in section 2.**
 
 ---
 
@@ -23,12 +25,14 @@ Published NativeAOT binary, this machine, 2026-11-29. Memory runs use `--tray` (
 
 | Check | Result | Budget |
 |---|---:|---|
-| `Typeset.exe` size | 2.36 MB (2,476,032 bytes) | |
+| `Typeset.exe` size | 2.99 MB (3,131,392 bytes) | |
+| `Typeset-2.0.0.zip` | 1,577,286 bytes (exe + Geist TTFs + OFL); SHA-256 `d2dcfa248698273932b3125ee8bde22ca23be9ebb60cefdc0c1db8f981573de1` for this build (`package.ps1` regenerates it) | |
 | Publish warnings | 1 known (see section 3), no AOT/trim warnings | none other |
 | Idle working set, 10 s after start, popup never shown | 0.20 MB (after the startup trim) | < 15 MB |
-| Working set after 5 popup open/Esc cycles + 5 s | 1.68 MB | < 15 MB |
+| Idle working set after the update check (local manifest offering 9.9.9, `--update-url`) | 0.22 MB | < 15 MB |
+| Working set after 5 popup open/Esc cycles + 5 s | 1.68 MB (Plan 3 run, same) | < 15 MB |
 | Working set while Settings is open (2 s after opening) | 10.04 MB, informational | none |
-| Working set after 3 Settings open/close cycles, each + 5 s | 1.88, 1.79, 2.64 MB (cycles 1 to 3) | < 15 MB |
+| Working set after 3 Settings open/close cycles, each + 5 s | 1.80, 2.63, 1.78 MB (Plan 3 run, cycles 1 to 3; Settings open 9.75 MB) | < 15 MB |
 | GDI / USER objects after each Settings close (`GetGuiResources`) | GDI 26, 26, 26; USER 18, 18, 18 (no drift; warning if cycle 3 exceeds cycle 1 by more than 2) | none |
 | Working set after a Word action (format, caption, heading) + toast | human check pending | < 15 MB |
 
@@ -48,6 +52,15 @@ kills only what it started.
 ## 2. End-to-end check (plan Step 3)
 
 Needs the user's Word, so none of these were run by the agent. All are **human check pending**.
+
+Plan 3 checks:
+
+| # | Case | Status |
+|---|---|---|
+| 7 | AHK-path simulation: the 2.0.0 zip was expanded and robocopied (`/E /XF *.ini`) into a temp copy of Typeset-1.0.15 plus a fixture INI, as 1.0.17 `FinishDownloadAndInstall` does. First start of the new `Typeset.exe` removed `ui\`, `64bit\` and `WebView2Loader.dll`, left the INI byte-identical, held Ctrl+Shift+F/T/G (a second `RegisterHotKey` failed) and registered both Geist fonts | agent-verified (temp install, Typeset AHK not running) |
+| 8 | Real GitHub update path once 2.0.0 is published (see `v2\RELEASE.md`) | human check pending |
+| 9 | Update from an actual 1.0.15 / 1.0.17 install through its own updater | human check pending |
+| 10 | Geist on a machine that does not have it installed | human check pending |
 
 | # | Case | Status |
 |---|---|---|

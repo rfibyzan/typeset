@@ -2,7 +2,7 @@ namespace Typeset.Core.Update;
 
 public static class AppVersion
 {
-    public const string Current = "2.0.0-dev";
+    public const string Current = "2.0.0";
 
     // Ports cmpVer from the 1.0.x UI: dotted parts, leading digits of each, missing parts are 0.
     public static int Compare(string a, string b)

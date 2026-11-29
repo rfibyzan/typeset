@@ -8,6 +8,18 @@ public class UpdateManifestTests
     private const string GoodUrl = "https://github.com/rfibyzan/typeset/releases/download/v2.0.0/T.zip";
     private static readonly string Sha = new('A', 64);
 
+    [Fact]
+    public void AppVersion_MatchesBuildProps()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Directory.Build.props"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var props = File.ReadAllText(Path.Combine(dir!.FullName, "Directory.Build.props"));
+        var m = System.Text.RegularExpressions.Regex.Match(props, "<Version>([^<]+)</Version>");
+        Assert.True(m.Success);
+        Assert.Equal(AppVersion.Current, m.Groups[1].Value);
+    }
+
     [Theory]
     [InlineData("2.0.0", "1.0.17", 1)]
     [InlineData("1.0.17", "1.0.15", 1)]
