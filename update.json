@@ -1,6 +1,7 @@
 {
-  "version": "1.0.17",
-  "url": "https://github.com/rfibyzan/typeset/releases/download/v1.0.17/Typeset-1.0.17.zip",
-  "notes": "Bold and italic font style for table and figure captions.",
-  "size": 1234098
+  "version": "2.0.0",
+  "url": "https://github.com/rfibyzan/typeset/releases/download/v2.0.0/Typeset-2.0.0.zip",
+  "notes": "Typeset 2.0: native rewrite. No WebView, idles under 15 MB, built-in updates.",
+  "size": 1582235,
+  "sha256": "26ee94a7ec6872b02aeb2c4e81c3b71d8873de199e71e28a318191f7c6804f0d"
 }
