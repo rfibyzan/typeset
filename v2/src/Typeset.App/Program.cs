@@ -102,12 +102,24 @@ internal static unsafe class Program
         IReadOnlyList<string> packagePrefixes = updateUrl is null
             ? [UpdateEndpoints.PackagePrefix]
             : [UpdateEndpoints.PackagePrefix, "file:///"];
-        using var updates = new UpdateService(ShowToast, run => run(), updateUrl ?? UpdateEndpoints.ManifestUrl,
-            packagePrefixes, devControl: updateUrl is not null);
-        // Same exit as the tray's Exit: the loop ends and the using declarations remove the icon, release the
-        // hotkeys' window and the mutex. The install script waits for this process before it copies and relaunches.
-        updates.ExitRequested += () => PostQuitMessage(0);
-        updates.Start();
+        // Updates are optional: if the service cannot be created (window class or window), run without it.
+        UpdateService? updates = null;
+        try
+        {
+            updates = new UpdateService(ShowToast, run => run(), updateUrl ?? UpdateEndpoints.ManifestUrl,
+                packagePrefixes, devControl: updateUrl is not null);
+        }
+        catch (Exception)
+        {
+        }
+        using var updatesScope = updates;
+        if (updates is not null)
+        {
+            // Same exit as the tray's Exit: the loop ends and the using declarations remove the icon, release the
+            // hotkeys' window and the mutex. The install script waits for this process before it copies and relaunches.
+            updates.ExitRequested += () => PostQuitMessage(0);
+            updates.Start();
+        }
 
         if (!trayOnly)
             settings.Open();

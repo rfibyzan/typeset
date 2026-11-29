@@ -44,6 +44,8 @@ internal sealed unsafe class UpdateService : IDisposable
     private readonly string _manifestUrl;
     private readonly IReadOnlyList<string> _allowedPrefixes;
     private readonly bool _devControl;
+    // curl --proto / --proto-redir: https only; the dev flag also allows file:// for local tests.
+    private readonly string _protocols;
     private readonly nint _hwnd;
 
     private string? _dismissedFor;
@@ -67,6 +69,7 @@ internal sealed unsafe class UpdateService : IDisposable
         _manifestUrl = manifestUrl;
         _allowedPrefixes = allowedPrefixes;
         _devControl = devControl;
+        _protocols = devControl ? "=https,file" : "=https";
         RegisterWindowClass(ClassName, &WndProc);
         _hwnd = CreateWindowExW(0, ClassName, "Typeset", 0, 0, 0, 0, 0, HWND_MESSAGE, 0, GetModuleHandleW(0), 0);
         if (_hwnd == 0)
@@ -105,28 +108,32 @@ internal sealed unsafe class UpdateService : IDisposable
     {
         if (Phase is UpdatePhase.Downloading or UpdatePhase.Installing)
             return;
+        bool dismissCleared = false;
         if (manual)
         {
-            bool wasDismissed = Dismissed;
+            dismissCleared = Dismissed;
             Dismissed = false;
             _dismissedFor = null;
             _manualPending = true;
             _toast("Checking for updates...", ToastKind.Info);
-            if (wasDismissed)
-                Changed?.Invoke();
         }
         if (_checking)
+        {
+            if (dismissCleared)
+                RaiseChanged();
             return;
+        }
         _checking = true;
 
         string url = _manifestUrl + (_manifestUrl.Contains('?') ? '&' : '?') + "t=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        string proto = _protocols;
         nint hwnd = _hwnd;
         Task.Run(() =>
         {
             string? body = null;
             try
             {
-                body = CurlProcess.Fetch(url, MaxManifestChars);
+                body = CurlProcess.Fetch(url, MaxManifestChars, proto);
             }
             catch
             {
@@ -134,6 +141,8 @@ internal sealed unsafe class UpdateService : IDisposable
             }
             Post(hwnd, WM_CHECK_DONE, new CheckResult(body));
         });
+        if (dismissCleared)
+            RaiseChanged();
     }
 
     public void Download()
@@ -159,7 +168,7 @@ internal sealed unsafe class UpdateService : IDisposable
             return;
         Dismissed = true;
         _dismissedFor = Offer.Version;
-        Changed?.Invoke();
+        RaiseChanged();
     }
 
     private void OnCheckDone(string? body)
@@ -171,6 +180,7 @@ internal sealed unsafe class UpdateService : IDisposable
             return;
 
         UpdateManifest? m = body is null ? null : UpdateManifest.Parse(body, _allowedPrefixes);
+        bool changed = false;
         if (m is null)
         {
             if (manual)
@@ -192,9 +202,11 @@ internal sealed unsafe class UpdateService : IDisposable
                 Dismissed = false;
                 _dismissedFor = null;
             }
-            Changed?.Invoke();
+            changed = true;
         }
         TrimWorkingSet();
+        if (changed)
+            RaiseChanged();
     }
 
     private void StartDownload()
@@ -214,7 +226,7 @@ internal sealed unsafe class UpdateService : IDisposable
             return;
         }
 
-        Process? p = CurlProcess.StartDownload(offer.Url, zip);
+        Process? p = CurlProcess.StartDownload(offer.Url, zip, offer.Size, _protocols);
         if (p is null)
         {
             Fail(offer);
@@ -229,11 +241,11 @@ internal sealed unsafe class UpdateService : IDisposable
         Phase = UpdatePhase.Downloading;
         Percent = offer.Size > 0 ? 0 : -1;
         SetTimer(_hwnd, PollTimer, PollMs, 0);
-        Changed?.Invoke();
 
         nint hwnd = _hwnd;
         CurlProcess.ExitCodeAsync(p).ContinueWith(
             t => Post(hwnd, WM_DOWNLOAD_EXITED, new DownloadExit(gen, t.Result)), TaskScheduler.Default);
+        RaiseChanged();
     }
 
     private void OnPoll()
@@ -271,7 +283,7 @@ internal sealed unsafe class UpdateService : IDisposable
         if (pct != Percent)
         {
             Percent = pct;
-            Changed?.Invoke();
+            RaiseChanged();
         }
     }
 
@@ -289,8 +301,8 @@ internal sealed unsafe class UpdateService : IDisposable
             TryDeleteFile(ZipPath(offer.Version));
             Phase = UpdatePhase.Available;
             Percent = -1;
-            Changed?.Invoke();
             TrimWorkingSet();
+            RaiseChanged();
             return;
         }
         if (exit.Code != 0 || _stalled)
@@ -300,11 +312,11 @@ internal sealed unsafe class UpdateService : IDisposable
         }
 
         Phase = UpdatePhase.Installing;
-        Changed?.Invoke();
         string zip = ZipPath(offer.Version), stage = StagePath(offer.Version);
         int gen = exit.Gen;
         nint hwnd = _hwnd;
         Task.Run(() => Post(hwnd, WM_INSTALL_READY, new InstallReady(gen, Prepare(zip, stage, offer))));
+        RaiseChanged();
     }
 
     /// <summary>Verify, extract and locate the payload. Background thread; returns null on any failure.</summary>
@@ -373,8 +385,21 @@ internal sealed unsafe class UpdateService : IDisposable
         TryDeleteDir(StagePath(offer.Version));
         Phase = UpdatePhase.Failed;
         Percent = -1;
-        Changed?.Invoke();
         TrimWorkingSet();
+        RaiseChanged();
+    }
+
+    /// <summary>Raised last in every transition; a throwing subscriber must not leave the state half-applied.</summary>
+    private void RaiseChanged()
+    {
+        try
+        {
+            Changed?.Invoke();
+        }
+        catch
+        {
+            // The UI listener failed; the service state is already consistent.
+        }
     }
 
     /// <summary>Leftovers of an earlier failed or interrupted run: any downloaded zip and stage folder.</summary>
@@ -446,20 +471,35 @@ internal sealed unsafe class UpdateService : IDisposable
     private sealed record DownloadExit(int Gen, int Code);
     private sealed record InstallReady(int Gen, string? Payload);
 
+    // Background results wait here, keyed by a token; only the token crosses the message. Any process on the
+    // desktop can post to this window, so a forged or replayed token simply finds nothing.
+    private static readonly object s_resultsLock = new();
+    private static readonly Dictionary<int, object> s_results = [];
+    private static int s_nextToken;
+
     /// <summary>Hands <paramref name="result"/> to the UI thread. Safe from any thread.</summary>
     private static void Post(nint hwnd, uint msg, object result)
     {
-        GCHandle handle = GCHandle.Alloc(result);
-        if (PostMessageW(hwnd, msg, 0, GCHandle.ToIntPtr(handle)) == 0)
-            handle.Free();
+        int token = Interlocked.Increment(ref s_nextToken);
+        lock (s_resultsLock)
+            s_results[token] = result;
+        if (PostMessageW(hwnd, msg, token, 0) == 0)
+        {
+            lock (s_resultsLock)
+                s_results.Remove(token);
+        }
     }
 
-    private static object? Take(nint lParam)
+    private static T? Take<T>(nint token) where T : class
     {
-        GCHandle handle = GCHandle.FromIntPtr(lParam);
-        object? target = handle.Target;
-        handle.Free();
-        return target;
+        lock (s_resultsLock)
+        {
+            // Removed only when the message kind matches, so a wrong-kind token cannot swallow a real result.
+            if (!s_results.TryGetValue((int)token, out object? result) || result is not T typed)
+                return null;
+            s_results.Remove((int)token);
+            return typed;
+        }
     }
 
     [UnmanagedCallersOnly]
@@ -470,15 +510,15 @@ internal sealed unsafe class UpdateService : IDisposable
             switch (msg)
             {
                 case WM_CHECK_DONE:
-                    if (Take(lParam) is CheckResult check)
+                    if (Take<CheckResult>(wParam) is { } check)
                         s_instance?.OnCheckDone(check.Body);
                     return 0;
                 case WM_DOWNLOAD_EXITED:
-                    if (Take(lParam) is DownloadExit exit)
+                    if (Take<DownloadExit>(wParam) is { } exit)
                         s_instance?.OnDownloadExited(exit);
                     return 0;
                 case WM_INSTALL_READY:
-                    if (Take(lParam) is InstallReady ready)
+                    if (Take<InstallReady>(wParam) is { } ready)
                         s_instance?.OnInstallReady(ready);
                     return 0;
                 case WM_DEV_COMMAND:

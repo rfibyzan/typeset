@@ -17,9 +17,10 @@ internal static class CurlProcess
     /// Fetches <paramref name="url"/> and returns its body, or null on any failure (curl missing, non-zero exit,
     /// body over <paramref name="maxChars"/>). Blocks: call it from a background thread only.
     /// </summary>
-    public static string? Fetch(string url, int maxChars)
+    public static string? Fetch(string url, int maxChars, string protocols)
     {
-        Process? p = Start(["-L", "--fail", "--silent", "--show-error", "--max-time", "8", url], redirectOutput: true);
+        Process? p = Start(["-L", "--fail", "--silent", "--show-error", "--proto", protocols, "--proto-redir", protocols,
+            "--max-time", "8", url], redirectOutput: true);
         if (p is null)
             return null;
         using (p)
@@ -53,9 +54,21 @@ internal static class CurlProcess
         }
     }
 
-    /// <summary>Starts curl writing <paramref name="url"/> to <paramref name="file"/>. The caller owns the process.</summary>
-    public static Process? StartDownload(string url, string file) =>
-        Start(["-L", "--fail", "--silent", "--show-error", "-o", file, url], redirectOutput: false);
+    /// <summary>
+    /// Starts curl writing <paramref name="url"/> to <paramref name="file"/>, refusing anything larger than
+    /// <paramref name="maxSize"/> when it is above 0. The caller owns the process.
+    /// </summary>
+    public static Process? StartDownload(string url, string file, long maxSize, string protocols)
+    {
+        var args = new List<string> { "-L", "--fail", "--silent", "--show-error", "--proto", protocols, "--proto-redir", protocols };
+        if (maxSize > 0)
+        {
+            args.Add("--max-filesize");
+            args.Add(maxSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        args.AddRange(["-o", file, url]);
+        return Start(args, redirectOutput: false);
+    }
 
     /// <summary>Completes with the exit code once the process has exited, or -1 when it cannot be read. Never faults.</summary>
     public static async Task<int> ExitCodeAsync(Process p)
@@ -84,7 +97,7 @@ internal static class CurlProcess
         }
     }
 
-    private static Process? Start(string[] args, bool redirectOutput)
+    private static Process? Start(IEnumerable<string> args, bool redirectOutput)
     {
         string exe = ExePath;
         if (!File.Exists(exe))
