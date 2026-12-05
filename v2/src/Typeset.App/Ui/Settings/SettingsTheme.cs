@@ -67,7 +67,7 @@ internal sealed class SettingsTheme
         PrimaryBg = p.Primary,
         PrimaryText = p.PrimaryText,
         KbdText = p.Muted,
-        PrimaryKbdText = p.Muted,
+        PrimaryKbdText = Gdi.Blend(p.Primary, p.PrimaryText, 0.7),
         PrimaryKbdBorder = Gdi.Blend(p.Primary, p.PrimaryText, 0.25),
         DangerHoverBg = Gdi.Blend(p.Background, p.Destructive, 0.10),
         GhostBg = p.Background,

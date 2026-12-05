@@ -180,7 +180,7 @@ internal sealed unsafe partial class SettingsWindow
         c.Box(track, ink, null, radius);
         RECT inner = new() { Left = track.Left + stroke, Top = track.Top + stroke, Right = track.Right - stroke, Bottom = track.Bottom - stroke };
         c.Box(inner, background, null, Math.Max(1, radius - stroke));
-        c.Ellipse(new RECT { Left = box.Left + U(13), Top = box.Top + U(9), Right = box.Left + U(19), Bottom = box.Top + U(15) }, ink, null);
+        c.Glyph(new RECT { Left = box.Left + U(13), Top = box.Top + U(9), Right = box.Left + U(19), Bottom = box.Top + U(15) }, Glyphs.Disc, ink);
     }
 
     /// <summary>The update dot: 7 px, 4 px out past the button's top-right corner, ringed in the rail's color.</summary>
@@ -188,8 +188,8 @@ internal sealed unsafe partial class SettingsWindow
     {
         int dot = S(7), ring = S(2);
         int left = r.Right + S(4) - dot, top = r.Top - S(4);
-        c.Ellipse(new RECT { Left = left - ring, Top = top - ring, Right = left + dot + ring, Bottom = top + dot + ring }, _theme.Panel2, null);
-        c.Ellipse(new RECT { Left = left, Top = top, Right = left + dot, Bottom = top + dot }, _theme.Danger, null);
+        c.Glyph(new RECT { Left = left - ring, Top = top - ring, Right = left + dot + ring, Bottom = top + dot + ring }, Glyphs.Disc, _theme.Panel2);
+        c.Glyph(new RECT { Left = left, Top = top, Right = left + dot, Bottom = top + dot }, Glyphs.Disc, _theme.Danger);
     }
 
     // ---- preset bar and page ----------------------------------------------------------------------------------
@@ -289,7 +289,7 @@ internal sealed unsafe partial class SettingsWindow
         int x = bar.Left + S(16);
         int mid = (bar.Top + bar.Bottom) / 2;
         int dot = S(6);
-        c.Ellipse(Canvas.Rect(x, mid - dot / 2, dot, dot), t.P.Accent, null);
+        c.Glyph(Canvas.Rect(x, mid - dot / 2, dot, dot), Glyphs.Disc, t.P.Accent);
         x += dot + S(8);
         c.Text(new RECT { Left = x, Top = bar.Top, Right = x + textWidth, Bottom = bar.Bottom }, DirtyText, c.Fonts.Body, t.P.Text);
         x += textWidth + S(16);
