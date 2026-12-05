@@ -33,32 +33,39 @@ internal sealed class BodyPage : ISettingsPage
     // Read at use time: Save, Revert, Reload and Select replace the Draft.
     private StyleDraft Draft() => _w.Session.Draft.Body;
 
-    public int Paint(Canvas c, int top)
+    /// <summary>The title and the live preview stay in view while the cards scroll.</summary>
+    public int PaintPinned(Canvas c, int top)
     {
         int y = c.PageTitle(top, "Body Text", "Paragraph typography for Format Text");
-        int gap = c.S(8);
+        if (_w.Session.Current == "")
+            return y;
+        return _preview.Paint(c, y + c.S(12), Draft(), Sample);
+    }
+
+    public int Paint(Canvas c, int top)
+    {
         if (_w.Session.Current == "")
         {
             _font.Show(false);
-            return y + gap;
+            return top;
         }
-        y = StyleRows.Paint(c, y + gap, Draft, _options, _w.Invalidate);
+        int gap = c.S(12);
+        int y = StyleRows.Paint(c, top, Draft, _options, _w.Invalidate);
         y = PaintPopupLetter(c, y + gap);
-        y = _preview.Paint(c, y + gap, Draft(), Sample);
         return y + c.S(4);
     }
 
-    /// <summary>The Popup letter card: 14 key caps. The current preset's letter is accent, other presets' letters are dimmed.</summary>
+    /// <summary>The Popup letter card: 14 key caps. The current preset's letter is primary, other presets' letters are dimmed.</summary>
     private int PaintPopupLetter(Canvas c, int top)
     {
         SettingsTheme t = c.Theme;
         PresetSession session = _w.Session;
-        int height = c.S(1) + c.S(6) + c.ControlHeight + c.S(6) + c.S(1);
+        int height = c.S(12) + c.ControlHeight + c.S(12);
         RECT card = Canvas.Rect(0, top, c.Width, height);
         c.Card(card);
 
         int mid = top + height / 2;
-        int left = card.Left + c.S(14);
+        int left = card.Left + c.CardPad;
         string label = "Popup letter";
         int labelWidth = c.TextWidth(label, c.Fonts.BodyMedium);
         c.Text(new RECT { Left = left, Top = top, Right = left + labelWidth, Bottom = top + height }, label, c.Fonts.BodyMedium, t.P.Text);
@@ -66,10 +73,10 @@ internal sealed class BodyPage : ISettingsPage
         int cap = c.S(24), capGap = c.S(3);
         string order = PresetKeys.Order;
         int capsWidth = order.Length * cap + (order.Length - 1) * capGap;
-        int capsLeft = card.Right - c.S(14) - capsWidth;
-        int noteLeft = left + labelWidth + c.S(8);
+        int capsLeft = card.Right - c.CardPad - capsWidth;
+        int noteLeft = left + labelWidth + c.S(10);
         c.Text(new RECT { Left = noteLeft, Top = top, Right = capsLeft - c.S(10), Bottom = top + height },
-            "· pick the preset with this key in the popup", c.Fonts.Small, t.P.Subtle, DT_LEFT | DT_END_ELLIPSIS);
+            "Pick this preset with the key in the popup", c.Fonts.Small, t.P.Muted, DT_LEFT | DT_END_ELLIPSIS);
 
         char mine = _keys.TryGetValue(session.Current, out char m) ? m : '\0';
         var used = new HashSet<char>();
@@ -90,13 +97,13 @@ internal sealed class BodyPage : ISettingsPage
             bool hover = c.Hit(r, () => SetLetter(l));
             if (isMine)
             {
-                c.Box(r, t.P.Accent, null, c.S(6));
-                c.Text(r, letter.ToString(), c.Fonts.MonoSemibold, 0x0B0B0D, DT_CENTER);
+                c.Box(r, t.PrimaryBg, null, c.S(4));
+                c.Text(r, letter.ToString(), c.Fonts.SmallMedium, t.PrimaryText, DT_CENTER);
             }
             else
             {
-                c.Box(r, hover ? c.Hover(t.P.Control) : t.P.Control, hover && !dim ? t.P.Subtle : t.Border2, c.S(6));
-                c.Text(r, letter.ToString(), c.Fonts.Mono, hover && !dim ? t.P.Text : t.P.Muted, DT_CENTER);
+                c.Box(r, hover ? t.MutedFill : t.P.Control, t.Border2, c.S(4));
+                c.Text(r, letter.ToString(), c.Fonts.SmallMedium, hover && !dim ? t.P.Text : t.P.Muted, DT_CENTER);
             }
             c.SetDisabled(false);
             x += cap + capGap;

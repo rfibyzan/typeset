@@ -20,6 +20,12 @@ internal interface ISettingsPage : IDisposable
     int Paint(Canvas c, int top);
 
     /// <summary>
+    /// Paints the part that stays put above the scrolled area (page title, live preview) on a canvas that does not scroll,
+    /// and returns the y below it; the scroll viewport starts 12 px under that. The default pins nothing.
+    /// </summary>
+    int PaintPinned(Canvas c, int top) => top;
+
+    /// <summary>
     /// A key the window did not use itself (WM_KEYDOWN on the window, or an Esc a TextBox did not handle; see
     /// <see cref="TextBox.Escape"/>). Not called while a popover is open. Esc comes here before the
     /// window reverts, so a page closes its own open state (recording, an inline list) first. True when consumed.

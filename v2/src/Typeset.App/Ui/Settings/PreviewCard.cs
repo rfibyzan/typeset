@@ -13,6 +13,9 @@ internal readonly record struct PreviewLook(string Title, double Scale, string S
 /// </summary>
 internal sealed class PreviewCard : IDisposable
 {
+    private const int MaxFontPx = 24;
+    private const int MaxLines = 3;
+
     private nint _font;
     private string _fontKey = "";
 
@@ -27,32 +30,43 @@ internal sealed class PreviewCard : IDisposable
         string face = d.Font.Trim() == "" ? "Times New Roman" : d.Font;
         double size = double.TryParse(d.Size, NumberStyles.Float, CultureInfo.InvariantCulture, out double s) && s > 0 ? s : 12;
         double spacing = double.TryParse(look.Spacing, NumberStyles.Float, CultureInfo.InvariantCulture, out double sp) && sp > 0 ? sp : 1.0;
-        int fontPx = Math.Max(1, (int)Math.Round(size * look.Scale * c.Fonts.Dpi / 96.0));
+        // The preview is pinned above the cards, so big sizes are drawn at most 24 px tall and at most 3 lines; the meta line still names the real size.
+        int fontPx = Math.Clamp((int)Math.Round(size * look.Scale * c.Fonts.Dpi / 96.0), 1, c.S(MaxFontPx));
         int lineHeight = Math.Max(1, (int)Math.Round(spacing * fontPx));
         bool bold = look.Style.Contains('b'), italic = look.Style.Contains('i');
         nint font = FontFor(face, fontPx, bold, italic);
         int color = ColorMath.TryParseHex(d.Color, out int rgb) ? rgb : t.PaperText;
 
-        // The paper is as wide as the card minus the 14 px margins and 14 px padding; GDI has no justify, so Justify draws left.
-        int border = t.IsDark ? 0 : Math.Max(1, c.S(1));
+        // The paper is as wide as the card minus the 12 px padding, text inset 16; GDI has no justify, so Justify draws left.
+        int border = Math.Max(1, c.S(1));
+        int pad = c.S(12);
         int cardLeft = 0, cardRight = c.Width;
-        int paperLeft = cardLeft + c.S(14), paperRight = cardRight - c.S(14);
-        int textLeft = paperLeft + border + c.S(14), textRight = paperRight - border - c.S(14);
+        int paperLeft = cardLeft + pad, paperRight = cardRight - pad;
+        int textLeft = paperLeft + border + c.S(16), textRight = paperRight - border - c.S(16);
         List<string> lines = Wrap(c, sample, font, Math.Max(1, textRight - textLeft));
+        bool clipped = lines.Count > MaxLines;
+        if (clipped)
+        {
+            lines.RemoveRange(MaxLines, lines.Count - MaxLines);
+            lines[MaxLines - 1] += " …";
+        }
 
-        int headTop = top + c.S(1) + c.S(7) + c.S(14);
-        int paperTop = headTop + c.S(8);
+        int headTop = top + c.S(10);
+        int headHeight = c.S(18);
+        int paperTop = headTop + headHeight + c.S(8);
         int paperHeight = border * 2 + c.S(10) * 2 + lines.Count * lineHeight;
         RECT paper = new() { Left = paperLeft, Top = paperTop, Right = paperRight, Bottom = paperTop + paperHeight };
-        RECT card = new() { Left = cardLeft, Top = top, Right = cardRight, Bottom = paper.Bottom + c.S(10) + c.S(1) };
+        RECT card = new() { Left = cardLeft, Top = top, Right = cardRight, Bottom = paper.Bottom + pad };
 
         c.Card(card);
-        c.CardHeading(card, look.Title);
-        string meta = look.ShowAlign ? $"{face} • {d.Size}pt • {look.Spacing} • {d.Align}" : $"{face} • {d.Size}pt • {look.Spacing}";
-        c.Text(new RECT { Left = card.Left + c.S(170), Top = card.Top + c.S(7), Right = card.Right - c.S(14), Bottom = card.Top + c.S(7) + c.S(14) },
-            meta, c.Fonts.Small, t.P.Subtle, DT_RIGHT | DT_END_ELLIPSIS);
+        int titleWidth = c.TextWidth(look.Title, c.Fonts.BodyMedium);
+        c.Text(new RECT { Left = card.Left + pad, Top = headTop, Right = card.Left + pad + titleWidth, Bottom = headTop + headHeight },
+            look.Title, c.Fonts.BodyMedium, t.P.Text);
+        string meta = look.ShowAlign ? $"{face} · {d.Size}pt · {look.Spacing} · {d.Align}" : $"{face} · {d.Size}pt · {look.Spacing}";
+        c.Text(new RECT { Left = card.Left + pad + titleWidth + c.S(16), Top = headTop, Right = card.Right - pad, Bottom = headTop + headHeight },
+            meta, c.Fonts.Small, t.P.Muted, DT_RIGHT | DT_END_ELLIPSIS);
 
-        c.Box(paper, t.Paper, t.IsDark ? null : t.Border2, c.S(10));
+        c.Box(paper, t.Paper, t.Border2, c.S(6));
         uint align = d.Align.ToLowerInvariant() switch
         {
             "center" => DT_CENTER,
@@ -62,7 +76,7 @@ internal sealed class PreviewCard : IDisposable
         int y = paper.Top + border + c.S(10);
         foreach (string line in lines)
         {
-            c.Text(new RECT { Left = textLeft, Top = y, Right = textRight, Bottom = y + lineHeight }, line, font, color, align);
+            c.Text(new RECT { Left = textLeft, Top = y, Right = textRight, Bottom = y + lineHeight }, line, font, color, align | DT_END_ELLIPSIS);
             y += lineHeight;
         }
         return card.Bottom;

@@ -49,28 +49,33 @@ internal sealed class CaptionPage : ISettingsPage
         _ => _w.Session.Draft.Heading,
     };
 
-    public int Paint(Canvas c, int top)
+    /// <summary>The title, the Table / Figure / Heading segment and the live preview stay in view while the cards scroll.</summary>
+    public int PaintPinned(Canvas c, int top)
     {
         int y = c.PageTitle(top, "Caption & Heading", "Caption & Heading Styles");
-        int gap = c.S(8);
         if (_w.Session.Current == "")
-        {
-            _font.Show(false);
-            return y + gap;
-        }
+            return y;
 
         int width = c.SegmentWidth(Labels);
         int segTop = top + (y - top - c.ControlHeight) / 2;
         c.Segment(Canvas.Rect(c.Width - width, segTop, width, c.ControlHeight), Labels, _segment, SelectSegment);
-
-        y = StyleRows.Paint(c, y + gap, Draft, _options[_segment], _w.Invalidate);
 
         StyleDraft d = Draft();
         bool heading = _segment == 2;
         string style = d.Use.Contains("style") ? d.Style : heading ? "b" : "none";
         string spacing = d.Use.Contains("spacing") ? d.Spacing : "1.0";
         var look = new PreviewLook(heading ? "Heading Preview" : "Caption Preview", 1.25, style, spacing, false);
-        y = _preview.Paint(c, y + gap, d, Samples[_segment], look);
+        return _preview.Paint(c, y + c.S(12), d, Samples[_segment], look);
+    }
+
+    public int Paint(Canvas c, int top)
+    {
+        if (_w.Session.Current == "")
+        {
+            _font.Show(false);
+            return top;
+        }
+        int y = StyleRows.Paint(c, top, Draft, _options[_segment], _w.Invalidate);
         return y + c.S(4);
     }
 

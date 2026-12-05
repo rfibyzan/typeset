@@ -205,6 +205,20 @@ internal sealed unsafe partial class SettingsWindow
 
     private void PaintPage(nint dc, int width, int height, int top, IReadOnlyList<RECT> occluders)
     {
+        // The pinned part (page title, preview) stays put; the viewport for the scrolled cards starts under it.
+        RECT column = new() { Left = MainLeft, Top = top, Right = width - S(MainPadX), Bottom = height - S(MainPadBottom) };
+        if (column.Bottom <= column.Top || column.Right <= column.Left)
+            return;
+        int pinnedSaved = SaveDC(dc);
+        IntersectClipRect(dc, column.Left, column.Top, column.Right, column.Bottom);
+        var pinnedCanvas = new Canvas(dc, _theme, _fonts!, _hits, _mouse, column.Left, column.Top, column,
+            column.Right - column.Left, column.Bottom - column.Top, occluders, hideChildren: _popover is not null,
+            exemptBox: _popover?.AnchorBox);
+        int pinned = _pages[_activePage].PaintPinned(pinnedCanvas, 0);
+        RestoreDC(dc, pinnedSaved);
+        if (pinned > 0)
+            top += pinned + S(12);
+
         RECT viewport = new() { Left = MainLeft, Top = top, Right = width - S(MainPadX), Bottom = height - S(MainPadBottom) };
         int viewportHeight = viewport.Bottom - viewport.Top;
         if (viewportHeight <= 0 || viewport.Right <= viewport.Left)
