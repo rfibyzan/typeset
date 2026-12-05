@@ -576,6 +576,29 @@ internal static unsafe partial class NativeMethods
     [LibraryImport("gdi32.dll", EntryPoint = "Polygon")]
     public static partial int NativePolygon(nint dc, POINT* points, int count);
 
+    public const int WINDING = 2;
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int BeginPath(nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int EndPath(nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int CloseFigure(nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int FillPath(nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int StrokePath(nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int PolyBezierTo(nint dc, POINT* points, uint count);
+
+    [LibraryImport("gdi32.dll")]
+    public static partial int SetPolyFillMode(nint dc, int mode);
+
     [LibraryImport("gdi32.dll")]
     public static partial int SaveDC(nint dc);
 

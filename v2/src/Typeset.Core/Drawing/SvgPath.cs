@@ -104,6 +104,15 @@ public static class SvgPath
         return minX > maxX ? (0, 0, 0, 0) : (minX, minY, maxX - minX, maxY - minY);
     }
 
+    /// <summary>The uniform scale that fits content into a box, and the offsets that center it.</summary>
+    public static (double Scale, double OffsetX, double OffsetY) Fit(double boxW, double boxH, double contentW, double contentH)
+    {
+        if (contentW <= 0 || contentH <= 0)
+            return (1, 0, 0);
+        double scale = Math.Min(boxW / contentW, boxH / contentH);
+        return (scale, (boxW - contentW * scale) / 2, (boxH - contentH * scale) / 2);
+    }
+
     private static void SkipSeparators(string d, ref int i)
     {
         while (i < d.Length && (char.IsWhiteSpace(d[i]) || d[i] == ','))

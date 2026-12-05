@@ -55,6 +55,23 @@ public class SvgPathTests
     }
 
     [Fact]
+    public void Fit_centers_and_keeps_aspect()
+    {
+        var (scale, ox, oy) = SvgPath.Fit(200, 26, 84, 26);
+        Assert.Equal(1, scale, 9);
+        Assert.Equal((200 - 84) / 2.0, ox, 9);
+        Assert.Equal(0, oy, 9);
+    }
+
+    [Fact]
+    public void Fit_uses_the_tighter_side()
+    {
+        var (scale, ox, oy) = SvgPath.Fit(24, 48, 24, 24);
+        Assert.Equal(1, scale, 9);
+        Assert.Equal((0.0, 12.0), (ox, oy));
+    }
+
+    [Fact]
     public void Bounds_cover_all_points()
         => Assert.Equal((0.0, -2.0, 3.0, 6.0), SvgPath.Bounds(SvgPath.Parse("M0 0L3 4L1 -2Z")));
 }

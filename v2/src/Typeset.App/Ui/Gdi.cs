@@ -1,3 +1,4 @@
+using Typeset.Core.Drawing;
 using static Typeset.App.Win32.NativeMethods;
 
 namespace Typeset.App.Ui;
@@ -93,6 +94,136 @@ internal static unsafe class Gdi
         SelectObject(dc, oldPen);
         SelectObject(dc, oldBrush);
         DeleteObject(brush);
+    }
+
+    private const int GlyphSupersample = 4;
+    private static readonly Dictionary<(Glyph, int, int), byte[]> s_glyphMasks = [];
+
+    /// <summary>
+    /// Draws <paramref name="glyph"/> fitted and centered in <paramref name="box"/> in one color, antialiased: GDI
+    /// paths have no antialiasing, so the coverage is rendered 4× larger, averaged down and mixed over what is there.
+    /// </summary>
+    public static void Glyph(nint dc, Glyph glyph, RECT box, int rgb)
+    {
+        int width = box.Right - box.Left, height = box.Bottom - box.Top;
+        if (width <= 0 || height <= 0)
+            return;
+        if (!s_glyphMasks.TryGetValue((glyph, width, height), out byte[]? mask))
+        {
+            mask = RenderGlyphMask(dc, glyph, width, height);
+            s_glyphMasks[(glyph, width, height)] = mask;
+        }
+
+        using var target = Dib.Create(dc, width, height);
+        if (target is null)
+            return;
+        nint mem = CreateCompatibleDC(dc);
+        nint old = SelectObject(mem, target.Bitmap);
+        BitBlt(mem, 0, 0, width, height, dc, box.Left, box.Top, SRCCOPY);
+        for (int i = 0; i < mask.Length; i++)
+            target.Bits[i] = Coverage.Blend(target.Bits[i], rgb, mask[i]);
+        BitBlt(dc, box.Left, box.Top, width, height, mem, 0, 0, SRCCOPY);
+        SelectObject(mem, old);
+        DeleteDC(mem);
+    }
+
+    private static byte[] RenderGlyphMask(nint dc, Glyph glyph, int width, int height)
+    {
+        const int k = GlyphSupersample;
+        using var big = Dib.Create(dc, width * k, height * k);
+        if (big is null)
+            return new byte[width * height];
+        nint mem = CreateCompatibleDC(dc);
+        nint old = SelectObject(mem, big.Bitmap);
+        SetPolyFillMode(mem, WINDING);
+        var (scale, offsetX, offsetY) = SvgPath.Fit(width, height, glyph.Width, glyph.Height);
+        int X(double x) => (int)Math.Round((offsetX + x * scale) * k);
+        int Y(double y) => (int)Math.Round((offsetY + y * scale) * k);
+
+        POINT* points = stackalloc POINT[3];
+        foreach (GlyphPart part in glyph.Parts)
+        {
+            BeginPath(mem);
+            foreach (SvgSegment s in part.Path)
+            {
+                switch (s.Op)
+                {
+                    case SvgOp.Move:
+                        MoveToEx(mem, X(s.X), Y(s.Y), null);
+                        break;
+                    case SvgOp.Line:
+                        LineTo(mem, X(s.X), Y(s.Y));
+                        break;
+                    case SvgOp.Cubic:
+                        points[0] = new POINT { X = X(s.X1), Y = Y(s.Y1) };
+                        points[1] = new POINT { X = X(s.X2), Y = Y(s.Y2) };
+                        points[2] = new POINT { X = X(s.X), Y = Y(s.Y) };
+                        PolyBezierTo(mem, points, 3);
+                        break;
+                    default:
+                        CloseFigure(mem);
+                        break;
+                }
+            }
+            EndPath(mem);
+            if (part.StrokeWidth > 0)
+            {
+                nint pen = GeometricPen(0xFFFFFF, (int)Math.Round(part.StrokeWidth * scale * k));
+                nint oldPen = SelectObject(mem, pen);
+                StrokePath(mem);
+                SelectObject(mem, oldPen);
+                DeleteObject(pen);
+            }
+            else
+            {
+                nint brush = CreateSolidBrush(0xFFFFFF);
+                nint oldBrush = SelectObject(mem, brush);
+                nint oldPen = SelectObject(mem, GetStockObject(NULL_PEN));
+                FillPath(mem);
+                SelectObject(mem, oldPen);
+                SelectObject(mem, oldBrush);
+                DeleteObject(brush);
+            }
+        }
+        SelectObject(mem, old);
+        DeleteDC(mem);
+        return Coverage.Downsample(new ReadOnlySpan<uint>(big.Bits, width * k * height * k), width, height, k);
+    }
+
+    /// <summary>A top-down 32-bit DIB section, 0x00RRGGBB pixels, zeroed on creation.</summary>
+    private sealed class Dib : IDisposable
+    {
+        private Dib(nint bitmap, uint* bits)
+        {
+            Bitmap = bitmap;
+            Bits = bits;
+        }
+
+        public nint Bitmap { get; private set; }
+        public uint* Bits { get; }
+
+        public static Dib? Create(nint dc, int width, int height)
+        {
+            BITMAPINFOHEADER info = new()
+            {
+                biSize = (uint)sizeof(BITMAPINFOHEADER),
+                biWidth = width,
+                biHeight = -height,
+                biPlanes = 1,
+                biBitCount = 32,
+                biCompression = BI_RGB,
+            };
+            void* bits;
+            nint bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, 0, 0);
+            return bitmap == 0 || bits is null ? null : new Dib(bitmap, (uint*)bits);
+        }
+
+        public void Dispose()
+        {
+            if (Bitmap != 0)
+                DeleteObject(Bitmap);
+            Bitmap = 0;
+        }
     }
 
     private static nint GeometricPen(int rgb, int width)
