@@ -68,7 +68,7 @@ internal sealed class PresetListPopover(SettingsWindow window, RECT anchor, Acti
             if (isCurrent)
                 c.Box(item, Gdi.Blend(t.P.Panel, t.P.Accent, 0.14), null, c.S(6));
             else if (hover)
-                c.Box(item, Canvas.Hover(t.P.Panel), null, c.S(6));
+                c.Box(item, c.Hover(t.P.Panel), null, c.S(6));
 
             int letterWidth = 0;
             if (_keys.TryGetValue(name, out char letter))

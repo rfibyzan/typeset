@@ -95,7 +95,7 @@ internal sealed class BodyPage : ISettingsPage
             }
             else
             {
-                c.Box(r, hover ? Canvas.Hover(t.P.Control) : t.P.Control, hover && !dim ? t.P.Subtle : t.Border2, c.S(6));
+                c.Box(r, hover ? c.Hover(t.P.Control) : t.P.Control, hover && !dim ? t.P.Subtle : t.Border2, c.S(6));
                 c.Text(r, letter.ToString(), c.Fonts.Mono, hover && !dim ? t.P.Text : t.P.Muted, DT_CENTER);
             }
             c.SetDisabled(false);

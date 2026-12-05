@@ -96,8 +96,8 @@ internal sealed unsafe class Canvas
     /// <summary>96-DPI design pixels to device pixels.</summary>
     public int S(int px) => (int)Math.Round(px * Fonts.Dpi / 96.0);
 
-    /// <summary>Standard control height (.btn, .seg, .stepper): 26 px.</summary>
-    public int ControlHeight => S(26);
+    /// <summary>Standard control height (button, segment, stepper, input): 32 px.</summary>
+    public int ControlHeight => S(32);
 
     internal static bool Contains(RECT r, POINT p) => p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
 
@@ -183,7 +183,8 @@ internal sealed unsafe class Canvas
     /// <summary>The color as drawn now: blended toward the card while a disabled control draws.</summary>
     public int Ink(int rgb) => _dim ? Gdi.Blend(P.Panel, rgb, SettingsTheme.DisabledAlpha) : rgb;
 
-    public static int Hover(int fill) => Gdi.Blend(fill, SettingsTheme.HoverTint, SettingsTheme.HoverAlpha);
+    /// <summary>The hover fill over <paramref name="fill"/>: the muted token over the background, else a step toward the background.</summary>
+    public int Hover(int fill) => fill == P.Background ? Theme.MutedFill : Gdi.Blend(fill, P.Background, 0.12);
 
     public void Fill(RECT r, int rgb) => Gdi.Fill(Dc, ToWindow(r), Ink(rgb));
 
@@ -212,31 +213,34 @@ internal sealed unsafe class Canvas
 
     // ---- layout pieces ----------------------------------------------------------------------------------------
 
-    /// <summary>.card: panel fill, 1 px border, radius 12.</summary>
-    public void Card(RECT r) => Gdi.RoundBox(Dc, ToWindow(r), P.Panel, P.Border, S(12) * 2);
+    /// <summary>Card: card fill, 1 px border, radius 8.</summary>
+    public void Card(RECT r) => Gdi.RoundBox(Dc, ToWindow(r), P.Panel, P.Border, S(8) * 2);
 
     /// <summary>.row + .row: a 1 px border line from <paramref name="left"/> to <paramref name="right"/> at <paramref name="y"/>.</summary>
     public void Divider(int left, int right, int y) =>
         Gdi.Fill(Dc, ToWindow(new RECT { Left = left, Top = y, Right = right, Bottom = y + Math.Max(1, S(1)) }), P.Border);
 
-    /// <summary>.page-title (20 px bold) over .page-sub (11 px muted) at <paramref name="top"/>. Returns the y below the subtitle.</summary>
+    /// <summary>Page title (20 px Medium) over the subtitle (12 px muted) at <paramref name="top"/>. Returns the y below the subtitle.</summary>
     public int PageTitle(int top, string title, string subtitle, int left = 0)
     {
-        int titleHeight = S(24);
+        int titleHeight = S(28);
         Text(new RECT { Left = left, Top = top, Right = Width, Bottom = top + titleHeight }, title, Fonts.PageTitle, P.Text);
-        int subTop = top + titleHeight + S(1);
-        int subHeight = S(14);
+        int subTop = top + titleHeight;
+        int subHeight = S(16);
         Text(new RECT { Left = left, Top = subTop, Right = Width, Bottom = subTop + subHeight }, subtitle, Fonts.Small, P.Muted);
         return subTop + subHeight;
     }
 
-    /// <summary>.card h2: 11 px semibold uppercase muted label at the card's top-left padding (7 px 14 px).</summary>
+    /// <summary>Card padding, all sides.</summary>
+    public int CardPad => S(16);
+
+    /// <summary>A card's title: 15 px Medium, sentence case, at the card's 16 px padding. Returns the y below it plus the 12 px gap.</summary>
     public int CardHeading(RECT card, string text)
     {
-        int top = card.Top + S(7);
-        Text(new RECT { Left = card.Left + S(14), Top = top, Right = card.Right - S(14), Bottom = top + S(14) },
-            text.ToUpperInvariant(), Fonts.SmallSemibold, P.Muted, DT_LEFT | DT_END_ELLIPSIS);
-        return top + S(14);
+        int top = card.Top + CardPad;
+        Text(new RECT { Left = card.Left + CardPad, Top = top, Right = card.Right - CardPad, Bottom = top + S(20) },
+            text, Fonts.CardTitle, P.Text, DT_LEFT | DT_END_ELLIPSIS);
+        return top + S(20) + S(12);
     }
 
     // ---- controls ---------------------------------------------------------------------------------------------
@@ -262,35 +266,32 @@ internal sealed unsafe class Canvas
             bool hover = !disabled && Hit(r, onClick);
             int fill, text;
             int? border;
-            int radius = S(8);
+            int radius = S(6);
             nint font = Fonts.SmallMedium;
             switch (style)
             {
                 case ButtonStyle.Primary:
-                    fill = Theme.PrimaryBg;
+                    fill = hover ? Gdi.Blend(Theme.PrimaryBg, P.Background, 0.12) : Theme.PrimaryBg;
                     border = null;
                     text = Theme.PrimaryText;
-                    font = Fonts.SmallSemibold;
                     break;
                 case ButtonStyle.Danger:
-                    fill = hover ? Theme.DangerHoverBg : P.Control;
-                    border = hover ? Theme.Danger : Theme.Border2;
-                    text = Theme.Danger;
+                    fill = hover ? Gdi.Blend(Theme.Danger, P.Background, 0.12) : Theme.Danger;
+                    border = null;
+                    text = 0xFFFFFF;
                     break;
                 case ButtonStyle.Ghost:
-                    fill = Theme.GhostBg;
-                    border = Theme.GhostBorder;
-                    text = hover ? P.Text : Theme.GhostText;
-                    radius = (r.Bottom - r.Top) / 2;
+                    fill = hover ? Theme.MutedFill : Theme.GhostBg;
+                    border = null;
+                    text = Theme.GhostText;
                     break;
                 default:
-                    fill = P.Control;
-                    border = hover ? P.Subtle : Theme.Border2;
+                    // Outline.
+                    fill = hover ? Theme.MutedFill : P.Control;
+                    border = Theme.Border2;
                     text = P.Text;
                     break;
             }
-            if (hover && style != ButtonStyle.Danger)
-                fill = Hover(fill);
             Box(r, fill, border, radius);
 
             if (kbd is null)
@@ -315,19 +316,22 @@ internal sealed unsafe class Canvas
         }
     }
 
-    /// <summary>.tgl: a 28×16 track at the left of <paramref name="r"/>, vertically centered; the whole rect is the target.</summary>
+    /// <summary>Switch width: the 36 px track.</summary>
+    public int SwitchWidth => S(36);
+
+    /// <summary>A 36×20 track at the left of <paramref name="r"/>, vertically centered, 16 px knob; the whole rect is the target.</summary>
     public void Switch(RECT r, bool on, Action onToggle, bool disabled = false)
     {
         _dim = disabled;
         try
         {
             bool hover = !disabled && Hit(r, onToggle);
-            int w = S(28), h = S(16);
+            int w = S(36), h = S(20);
             int top = r.Top + (r.Bottom - r.Top - h) / 2;
             RECT track = new() { Left = r.Left, Top = top, Right = r.Left + w, Bottom = top + h };
             int fill = on ? P.Accent : Theme.SwitchOff;
-            Box(track, hover ? Hover(fill) : fill, null, h / 2);
-            int inset = S(2), knob = S(12);
+            Box(track, hover ? Gdi.Blend(fill, P.Text, 0.08) : fill, null, h / 2);
+            int inset = S(2), knob = S(16);
             int knobLeft = track.Left + inset + (on ? w - 2 * inset - knob : 0);
             Ellipse(new RECT { Left = knobLeft, Top = top + inset, Right = knobLeft + knob, Bottom = top + inset + knob }, 0xFFFFFF, null);
         }
@@ -337,31 +341,31 @@ internal sealed unsafe class Canvas
         }
     }
 
-    /// <summary>Natural width of a <see cref="Segment"/>: each label in mono 11 px with 9 px padding, gap 2, container padding 2 and border.</summary>
+    /// <summary>Natural width of a <see cref="Segment"/>: each label 12 px with 10 px padding, gap 2, track padding 4.</summary>
     public int SegmentWidth(IReadOnlyList<string> labels)
     {
-        int width = S(2) * 2 + S(2) * Math.Max(0, labels.Count - 1) + S(2);
+        int width = S(4) * 2 + S(2) * Math.Max(0, labels.Count - 1);
         foreach (string label in labels)
-            width += TextWidth(label, Fonts.MonoSemibold) + S(18);
+            width += TextWidth(label, Fonts.SmallMedium) + S(20);
         return width;
     }
 
-    /// <summary>.seg: the selected label sits on the primary color. Extra width is shared out evenly.</summary>
+    /// <summary>Segmented control: a muted track (radius 6); the selected item is a background-colored chip (radius 4). Extra width is shared out evenly.</summary>
     public void Segment(RECT r, IReadOnlyList<string> labels, int selected, Action<int> onPick, bool disabled = false)
     {
         _dim = disabled;
         try
         {
-            Box(r, P.Control, Theme.Border2, S(8));
+            Box(r, Theme.MutedFill, null, S(6));
             if (labels.Count == 0)
                 return;
-            int pad = S(1) + S(2), gap = S(2);
+            int pad = S(4), gap = S(2);
             RECT inner = new() { Left = r.Left + pad, Top = r.Top + pad, Right = r.Right - pad, Bottom = r.Bottom - pad };
             int natural = 0;
             Span<int> widths = labels.Count <= 16 ? stackalloc int[labels.Count] : new int[labels.Count];
             for (int i = 0; i < labels.Count; i++)
             {
-                widths[i] = TextWidth(labels[i], Fonts.MonoSemibold) + S(18);
+                widths[i] = TextWidth(labels[i], Fonts.SmallMedium) + S(20);
                 natural += widths[i];
             }
             int available = inner.Right - inner.Left - gap * (labels.Count - 1);
@@ -377,14 +381,12 @@ internal sealed unsafe class Canvas
                 bool hover = !disabled && i != selected && Hit(item, () => onPick(index));
                 if (i == selected)
                 {
-                    Box(item, Theme.PrimaryBg, null, S(6));
-                    Text(item, labels[i], Fonts.MonoSemibold, Theme.PrimaryText, DT_CENTER);
+                    Box(item, P.Background, null, S(4));
+                    Text(item, labels[i], Fonts.SmallMedium, P.Text, DT_CENTER);
                 }
                 else
                 {
-                    if (hover)
-                        Box(item, Hover(P.Control), null, S(6));
-                    Text(item, labels[i], Fonts.Mono, hover ? P.Text : P.Muted, DT_CENTER);
+                    Text(item, labels[i], Fonts.SmallMedium, hover ? P.Text : P.Muted, DT_CENTER);
                 }
                 x += w + gap;
             }
@@ -398,13 +400,13 @@ internal sealed unsafe class Canvas
     /// <summary>Natural width of a <see cref="Stepper"/>: two 24 px buttons around a 54 px value.</summary>
     public int StepperWidth => S(24) * 2 + S(54);
 
-    /// <summary>.stepper: − value +, the value in mono 11 px between 1 px border lines.</summary>
+    /// <summary>Stepper: − value +, the value 13 px between 1 px border lines, radius 6.</summary>
     public void Stepper(RECT r, string value, Action onMinus, Action onPlus, bool disabled = false)
     {
         _dim = disabled;
         try
         {
-            Box(r, P.Control, Theme.Border2, S(8));
+            Box(r, P.Control, Theme.Border2, S(6));
             int b = Math.Max(1, S(1));
             int button = S(24);
             RECT minus = new() { Left = r.Left + b, Top = r.Top + b, Right = r.Left + button, Bottom = r.Bottom - b };
@@ -413,7 +415,7 @@ internal sealed unsafe class Canvas
             StepButton(plus, "+", onPlus, disabled);
             Fill(new RECT { Left = minus.Right, Top = r.Top, Right = minus.Right + b, Bottom = r.Bottom }, Theme.Border2);
             Fill(new RECT { Left = plus.Left - b, Top = r.Top, Right = plus.Left, Bottom = r.Bottom }, Theme.Border2);
-            Text(new RECT { Left = minus.Right + b, Top = r.Top, Right = plus.Left - b, Bottom = r.Bottom }, value, Fonts.Mono, P.Text, DT_CENTER);
+            Text(new RECT { Left = minus.Right + b, Top = r.Top, Right = plus.Left - b, Bottom = r.Bottom }, value, Fonts.Body, P.Text, DT_CENTER);
         }
         finally
         {
@@ -425,29 +427,29 @@ internal sealed unsafe class Canvas
     {
         bool hover = !disabled && Hit(r, onClick);
         if (hover)
-            Fill(r, Hover(P.Control));
+            Fill(r, Theme.MutedFill);
         Text(r, glyph, Fonts.Body, hover ? P.Text : P.Muted, DT_CENTER);
     }
 
     /// <summary>Natural width of a <see cref="ColorButton"/>.</summary>
-    public int ColorButtonWidth(string hex) => S(9) + S(14) + S(7) + TextWidth(hex, Fonts.Mono) + S(7) + S(8) + S(9) + S(2);
+    public int ColorButtonWidth(string hex) => S(9) + S(14) + S(7) + TextWidth(hex, Fonts.Body) + S(7) + S(8) + S(9) + S(2);
 
-    /// <summary>.color-btn: a 14 px color dot, the hex in mono 11 px and a small ▾.</summary>
+    /// <summary>Color button: a 14 px color dot, the hex at 13 px and a small ▾, radius 6.</summary>
     public void ColorButton(RECT r, string hex, Action onClick, bool disabled = false)
     {
         _dim = disabled;
         try
         {
             bool hover = !disabled && Hit(r, onClick);
-            Box(r, hover ? Hover(P.Control) : P.Control, hover ? P.Subtle : Theme.Border2, S(8));
+            Box(r, hover ? Theme.MutedFill : P.Control, Theme.Border2, S(6));
             int dot = S(14);
             int x = r.Left + S(9);
             int top = r.Top + (r.Bottom - r.Top - dot) / 2;
             int color = Typeset.Core.Editing.ColorMath.TryParseHex(hex, out int rgb) ? rgb : 0;
-            Ellipse(new RECT { Left = x, Top = top, Right = x + dot, Bottom = top + dot }, color, Gdi.Blend(P.Control, SettingsTheme.HoverTint, 0.5));
+            Ellipse(new RECT { Left = x, Top = top, Right = x + dot, Bottom = top + dot }, color, P.Border);
             x += dot + S(7);
             int caretX = r.Right - S(9) - S(4);
-            Text(new RECT { Left = x, Top = r.Top, Right = caretX - S(4), Bottom = r.Bottom }, hex, Fonts.Mono, P.Text, DT_LEFT | DT_END_ELLIPSIS);
+            Text(new RECT { Left = x, Top = r.Top, Right = caretX - S(4), Bottom = r.Bottom }, hex, Fonts.Body, P.Text, DT_LEFT | DT_END_ELLIPSIS);
             Caret(caretX, (r.Top + r.Bottom) / 2, S(3), Theme.Dim);
         }
         finally
@@ -457,7 +459,7 @@ internal sealed unsafe class Canvas
     }
 
     /// <summary>
-    /// .form-input around a <see cref="TextBox"/>: draws the box (accent border while the box has focus) and places the
+    /// .form-input around a <see cref="TextBox"/>: draws the box (ring border while the box has focus) and places the
     /// EDIT inside it. The EDIT is hidden (and its text drawn instead) while any part of <paramref name="r"/> is scrolled
     /// out of view, overlaps the dirty bar or toast, the field is disabled, or a popover is open (see <see cref="CanShowChild"/>).
     /// </summary>
@@ -466,7 +468,7 @@ internal sealed unsafe class Canvas
         _dim = disabled;
         try
         {
-            Box(r, P.Control, box.HasFocus && !disabled ? P.Accent : Theme.Border2, S(8));
+            Box(r, P.Control, box.HasFocus && !disabled ? Theme.Ring : Theme.Border2, S(6));
             int lineHeight = S(16);
             int top = r.Top + (r.Bottom - r.Top - lineHeight) / 2;
             RECT inner = new() { Left = r.Left + S(8), Top = top, Right = r.Right - S(8) - rightInset, Bottom = top + lineHeight };

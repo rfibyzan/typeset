@@ -4,7 +4,7 @@ namespace Typeset.App.Ui.Settings;
 
 /// <summary>
 /// Every font the Settings window draws with, created for one DPI and freed on <see cref="Dispose"/>. Sizes are the
-/// CSS pixel sizes from ui/index.html. UI face Geist, else Segoe UI; mono face JetBrains Mono, else Consolas.
+/// sizes of the zinc design: 13 body, 12 label, 15 card title, 20 page title. Geist ships only Regular and Medium, so nothing asks for a heavier weight (GDI would fake-bold it). UI face Geist, else Segoe UI; mono face JetBrains Mono, else Consolas.
 /// </summary>
 internal sealed class SettingsFonts : IDisposable
 {
@@ -19,29 +19,32 @@ internal sealed class SettingsFonts : IDisposable
         s_sansFace ??= Fonts.IsInstalled("Geist") ? "Geist" : "Segoe UI";
         s_monoFace ??= Fonts.IsInstalled("JetBrains Mono") ? "JetBrains Mono" : "Consolas";
 
-        PageTitle = Sans(20, FW_BOLD);
-        Brand = Sans(13, FW_SEMIBOLD);
-        Badge = Sans(11.5, FW_SEMIBOLD);
-        Rail = Sans(14, FW_SEMIBOLD);
-        Body = Sans(12, FW_NORMAL);
-        BodyMedium = Sans(12, FW_MEDIUM);
-        BodySemibold = Sans(12, FW_SEMIBOLD);
-        Small = Sans(11, FW_NORMAL);
-        SmallMedium = Sans(11, FW_MEDIUM);
-        SmallSemibold = Sans(11, FW_SEMIBOLD);
-        SmallSemiboldItalic = Add(Fonts.FromPixels(ToDevice(11), FW_SEMIBOLD, s_sansFace, italic: true));
-        Logo = Sans(12, FW_BOLD);
+        PageTitle = Sans(20, FW_MEDIUM);
+        CardTitle = Sans(15, FW_MEDIUM);
+        Brand = Sans(13, FW_MEDIUM);
+        Badge = Sans(12, FW_MEDIUM);
+        Rail = Sans(14, FW_MEDIUM);
+        Body = Sans(13, FW_NORMAL);
+        BodyMedium = Sans(13, FW_MEDIUM);
+        BodySemibold = Sans(13, FW_MEDIUM);
+        Small = Sans(12, FW_NORMAL);
+        SmallMedium = Sans(12, FW_MEDIUM);
+        SmallSemibold = Sans(12, FW_MEDIUM);
+        SmallSemiboldItalic = Add(Fonts.FromPixels(ToDevice(12), FW_MEDIUM, s_sansFace, italic: true));
+        Logo = Sans(12, FW_MEDIUM);
         Mono = MonoFont(11, FW_NORMAL);
         MonoSemibold = MonoFont(11, FW_SEMIBOLD);
         MonoSmall = MonoFont(10, FW_NORMAL);
         MonoSmallUnderline = Add(Fonts.FromPixels(ToDevice(10), FW_NORMAL, s_monoFace, underline: true));
-        UpdateTitle = Sans(12.5, FW_BOLD);
+        UpdateTitle = Sans(13, FW_MEDIUM);
     }
 
     public uint Dpi { get; }
 
     /// <summary>.page-title, 20 px bold.</summary>
     public nint PageTitle { get; }
+    /// <summary>Card titles, 15 px Medium.</summary>
+    public nint CardTitle { get; }
     /// <summary>.brand-title, 13 px semibold.</summary>
     public nint Brand { get; }
     /// <summary>.active-badge, 11.5 px semibold.</summary>

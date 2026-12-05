@@ -123,7 +123,7 @@ internal sealed unsafe partial class SettingsWindow
         RECT badge = Canvas.Rect(left, (headerHeight - height) / 2, width, height);
 
         bool hover = c.Hit(badge, _openPopup);
-        c.Box(badge, hover ? Canvas.Hover(t.BadgeBg) : t.BadgeBg, t.BadgeBorder, height / 2);
+        c.Box(badge, hover ? c.Hover(t.BadgeBg) : t.BadgeBg, t.BadgeBorder, height / 2);
 
         // The lightning bolt from the badge SVG (24-unit box).
         int ix = badge.Left + S(10), iy = badge.Top + (height - icon) / 2;
@@ -190,7 +190,7 @@ internal sealed unsafe partial class SettingsWindow
         if (active)
             c.Box(r, t.P.Panel, t.RailActiveBorder, S(10));
         else if (hover)
-            c.Box(r, Canvas.Hover(t.Panel2), null, S(10));
+            c.Box(r, c.Hover(t.Panel2), null, S(10));
         int ink = active ? t.P.Accent : hover ? t.P.Text : t.Dim;
         if (index == RailButtons.Length - 1 && !active && _updates is { ShouldShowCard: true })
             PaintRailDot(c, r);
@@ -212,7 +212,7 @@ internal sealed unsafe partial class SettingsWindow
                 break;
             }
             default:
-                PaintGear(c, x + box / 2, y + box / 2, box, ink, active ? t.P.Panel : hover ? Canvas.Hover(t.Panel2) : t.Panel2);
+                PaintGear(c, x + box / 2, y + box / 2, box, ink, active ? t.P.Panel : hover ? c.Hover(t.Panel2) : t.Panel2);
                 break;
         }
     }

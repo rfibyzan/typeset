@@ -36,7 +36,7 @@ internal static class StyleRows
 
         RECT first = Card(c, left, top, right, 4);
         c.Card(first);
-        int y = c.CardHeading(first, o.FirstTitle) + c.S(1);
+        int y = c.CardHeading(first, o.FirstTitle);
         y = Row(c, first, y, false, "Font", "font", draft, changed, (r, t, off) => FontControl(c, r, t, off, draft, o, changed));
         y = Row(c, first, y, true, "Size", "size", draft, changed, (r, t, off) => SizeControl(c, r, t, off, draft, o, changed));
         y = Row(c, first, y, true, "Font Style", "style", draft, changed, (r, t, off) => StyleControl(c, r, t, off, draft, changed));
@@ -53,10 +53,10 @@ internal static class StyleRows
             }), off);
         });
 
-        int secondTop = first.Bottom + c.S(8);
+        int secondTop = first.Bottom + c.S(12);
         RECT second = Card(c, left, secondTop, right, 4);
         c.Card(second);
-        y = c.CardHeading(second, o.SecondTitle) + c.S(1);
+        y = c.CardHeading(second, o.SecondTitle);
         y = Row(c, second, y, false, "Line Spacing", "spacing", draft, changed, (r, t, off) => SpacingControl(c, r, t, off, draft, changed));
         y = Row(c, second, y, true, "Alignment", "align", draft, changed, (r, t, off) => AlignControl(c, r, t, off, draft, changed));
         y = Row(c, second, y, true, "Before", "before", draft, changed, (r, t, off) => PointsControl(c, r, t, off, draft, changed, before: true));
@@ -89,7 +89,8 @@ internal static class StyleRows
         box.Text = d.Font;
     }
 
-    private const int RowHeight = 38;
+    /// <summary>A row: 6 + the 32 px control + 6.</summary>
+    internal const int RowHeight = 44;
 
     private static RECT Card(Canvas c, int left, int top, int right, int rows) =>
         new()
@@ -97,8 +98,8 @@ internal static class StyleRows
             Left = left,
             Top = top,
             Right = right,
-            // border, h2 (7 + 14), then each row plus its 1 px divider, then the bottom border.
-            Bottom = top + c.S(1) + c.S(7) + c.S(14) + c.S(1) + rows * c.S(RowHeight) + (rows - 1) * Math.Max(1, c.S(1)) + c.S(1),
+            // Padding and title (Canvas.CardHeading), each row plus its 1 px divider, then the padding less the last row's 6.
+            Bottom = top + c.CardPad + c.S(20) + c.S(12) + rows * c.S(RowHeight) + (rows - 1) * Math.Max(1, c.S(1)) + c.CardPad - c.S(6),
         };
 
     /// <summary>One .row: the switch and name on the left, the control (drawn by <paramref name="control"/>) right-aligned. Returns the y below it.</summary>
@@ -108,22 +109,22 @@ internal static class StyleRows
         int line = Math.Max(1, c.S(1));
         if (divider)
         {
-            c.Divider(card.Left + c.S(1), card.Right - c.S(1), y);
+            c.Divider(card.Left + c.CardPad, card.Right - c.CardPad, y);
             y += line;
         }
         int height = c.S(RowHeight);
-        int left = card.Left + c.S(14), right = card.Right - c.S(14);
+        int left = card.Left + c.CardPad, right = card.Right - c.CardPad;
         bool on = draft().Use.Contains(key);
         int mid = y + height / 2;
 
-        c.Switch(Canvas.Rect(left, y, c.S(28), height), on, () =>
+        c.Switch(Canvas.Rect(left, y, c.SwitchWidth, height), on, () =>
         {
             StyleDraft d = draft();
             if (!d.Use.Remove(key))
                 d.Use.Add(key);
             changed();
         });
-        int nameLeft = left + c.S(28) + c.S(10);
+        int nameLeft = left + c.SwitchWidth + c.S(12);
         c.Text(new RECT { Left = nameLeft, Top = y, Right = nameLeft + c.S(140), Bottom = y + height },
             name, c.Fonts.BodyMedium, on ? c.Theme.P.Text : c.Theme.P.Muted);
 
@@ -156,7 +157,7 @@ internal static class StyleRows
             o.FontBox.SelectAll();
         });
         if (hover)
-            c.Box(arrow, Canvas.Hover(c.Theme.P.Control), null, c.S(6));
+            c.Box(arrow, c.Hover(c.Theme.P.Control), null, c.S(6));
         c.Caret(arrow.Left + (arrow.Right - arrow.Left) / 2, (arrow.Top + arrow.Bottom) / 2, c.S(4), c.Theme.Dim);
         c.SetDisabled(false);
     }
@@ -216,14 +217,14 @@ internal static class StyleRows
             ("Bold", 'b', c.Fonts.SmallSemibold),
             ("Italic", 'i', c.Fonts.SmallSemiboldItalic),
         ];
-        int pad = c.S(1) + c.S(2), gap = c.S(2), itemPad = c.S(10);
+        int pad = c.S(4), gap = c.S(2), itemPad = c.S(10);
         int width = pad * 2 + gap;
         foreach (var item in items)
             width += c.TextWidth(item.Label, item.Font) + itemPad * 2;
         RECT group = Canvas.Rect(right - width, top, width, c.ControlHeight);
 
         c.SetDisabled(off);
-        c.Box(group, t.P.Control, t.Border2, c.S(8));
+        c.Box(group, t.MutedFill, null, c.S(6));
         int x = group.Left + pad;
         foreach (var item in items)
         {
@@ -239,13 +240,11 @@ internal static class StyleRows
             });
             if (active)
             {
-                c.Box(r, Gdi.Blend(t.P.Control, t.P.Accent, 0.14), Gdi.Blend(t.P.Control, t.P.Accent, 0.4), c.S(6));
-                c.Text(r, item.Label, item.Font, t.P.Accent, DT_CENTER);
+                c.Box(r, t.P.Background, null, c.S(4));
+                c.Text(r, item.Label, item.Font, t.P.Text, DT_CENTER);
             }
             else
             {
-                if (hover)
-                    c.Box(r, Canvas.Hover(t.P.Control), null, c.S(6));
                 c.Text(r, item.Label, item.Font, hover ? t.P.Text : t.P.Muted, DT_CENTER);
             }
             x += w + gap;
@@ -265,14 +264,14 @@ internal static class StyleRows
             ("Justify", [21, 3, 21, 3, 21, 3]),
         ];
         SettingsTheme t = c.Theme;
-        int pad = c.S(1) + c.S(2), gap = c.S(1);
-        int bw = c.S(26), bh = c.S(24);
+        int pad = c.S(4), gap = c.S(2);
+        int bw = c.S(28), bh = c.ControlHeight - 2 * pad;
         int width = pad * 2 + glyphs.Length * bw + (glyphs.Length - 1) * gap;
         RECT group = Canvas.Rect(right - width, top, width, c.ControlHeight);
         string current = draft().Align;
 
         c.SetDisabled(off);
-        c.Box(group, t.P.Control, t.Border2, c.S(8));
+        c.Box(group, t.MutedFill, null, c.S(6));
         int x = group.Left + pad;
         int stroke = Math.Max(1, c.S(1));
         foreach (var (name, ends) in glyphs)
@@ -288,13 +287,11 @@ internal static class StyleRows
             int ink;
             if (active)
             {
-                c.Box(r, t.PrimaryBg, null, c.S(6));
-                ink = t.PrimaryText;
+                c.Box(r, t.P.Background, null, c.S(4));
+                ink = t.P.Text;
             }
             else
             {
-                if (hover)
-                    c.Box(r, Canvas.Hover(t.P.Control), null, c.S(6));
                 ink = hover ? t.P.Text : t.Dim;
             }
             int icon = c.S(14);

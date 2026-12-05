@@ -1,6 +1,9 @@
 namespace Typeset.App.Ui;
 
-/// <summary>Theme colors as 0xRRGGBB. Dark comes from ui/switcher.html :root, light from ui/index.html's light theme.</summary>
+/// <summary>
+/// Theme colors as 0xRRGGBB: the shadcn zinc tokens from docs/superpowers/specs/2026-12-04-typeset-shadcn-ui-logo-design.md.
+/// Background, card and control fill are one color; Accent is the success green, used only for status.
+/// </summary>
 internal readonly record struct Palette(
     bool IsDark,
     int Background,
@@ -14,27 +17,40 @@ internal readonly record struct Palette(
 {
     public static Palette Dark { get; } = new(
         IsDark: true,
-        Background: 0x0B0B0D,
-        Panel: 0x17171C,
-        Control: 0x111114,
-        Border: 0x1E2029,
-        Text: 0xF5F5F7,
+        Background: 0x09090B,
+        Panel: 0x09090B,
+        Control: 0x09090B,
+        Border: 0x27272A,
+        Text: 0xFAFAFA,
         Muted: 0xA1A1AA,
-        Subtle: 0x63636B,
+        Subtle: 0xA1A1AA,
         Accent: 0x10B981);
 
     public static Palette Light { get; } = new(
         IsDark: false,
-        Background: 0xF1F1F4,
+        Background: 0xFFFFFF,
         Panel: 0xFFFFFF,
-        Control: 0xF4F4F6,
-        Border: 0xE0E0E6,
-        Text: 0x1D1D1F,
-        Muted: 0x6E6E73,
-        Subtle: 0x76767C,
-        Accent: 0x0A9B6C);
+        Control: 0xFFFFFF,
+        Border: 0xE4E4E7,
+        Text: 0x09090B,
+        Muted: 0x6B6B74,
+        Subtle: 0x6B6B74,
+        Accent: 0x059669);
 
     public static Palette For(bool dark) => dark ? Dark : Light;
+
+    /// <summary>"muted": hover wash, segmented track, rail selection.</summary>
+    public int MutedFill => IsDark ? 0x27272A : 0xF4F4F5;
+
+    /// <summary>"ring": the focus border.</summary>
+    public int Ring => IsDark ? 0x52525B : 0xA1A1AA;
+
+    /// <summary>"primary" and "primary-foreground".</summary>
+    public int Primary => IsDark ? 0xFAFAFA : 0x18181B;
+    public int PrimaryText => IsDark ? 0x18181B : 0xFAFAFA;
+
+    /// <summary>"destructive".</summary>
+    public int Destructive => IsDark ? 0xEF4444 : 0xDC2626;
 
     // The toast is dark in both themes, as in 1.0.17.
     public const int ToastBackground = 0x141416;

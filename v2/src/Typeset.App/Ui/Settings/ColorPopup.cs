@@ -391,7 +391,7 @@ internal sealed unsafe class ColorPopup : ISettingsPopover, IPointerPopover, IWh
     {
         SettingsTheme t = c.Theme;
         bool hover = c.Hit(r, StartEyedropper);
-        int fill = _eyedropper ? Gdi.Blend(t.P.Control, t.P.Accent, 0.14) : hover ? Canvas.Hover(t.P.Control) : t.P.Control;
+        int fill = _eyedropper ? Gdi.Blend(t.P.Control, t.P.Accent, 0.14) : hover ? c.Hover(t.P.Control) : t.P.Control;
         int outline = _eyedropper ? t.P.Accent : hover ? t.P.Subtle : t.Border2;
         c.Box(r, fill, outline, c.S(8));
         int ink = _eyedropper ? t.P.Accent : hover ? t.P.Text : t.P.Muted;
@@ -448,7 +448,7 @@ internal sealed unsafe class ColorPopup : ISettingsPopover, IPointerPopover, IWh
                 int ring = c.S(3);
                 c.Ellipse(new RECT { Left = r.Left - ring, Top = r.Top - ring, Right = r.Right + ring, Bottom = r.Bottom + ring }, null, t.P.Accent, Math.Max(1, c.S(2)));
             }
-            c.Ellipse(r, rgb, Gdi.Blend(t.P.Panel, SettingsTheme.HoverTint, 0.35));
+            c.Ellipse(r, rgb, t.P.Border);
         }
     }
 }

@@ -85,7 +85,7 @@ internal sealed class PresetBar
         RECT select = Canvas.Rect(left, top, x - left, h);
         _select = c.ToWindow(select);
         bool hover = c.Hit(select, OpenList);
-        c.Box(select, hover ? Canvas.Hover(t.P.Control) : t.P.Control, hover || _w.Popover is PresetListPopover ? t.P.Subtle : t.Border2, c.S(8));
+        c.Box(select, hover ? c.Hover(t.P.Control) : t.P.Control, hover || _w.Popover is PresetListPopover ? t.P.Subtle : t.Border2, c.S(8));
         string name = Session.Current;
         int textLeft = select.Left + c.S(9);
         int textRight = select.Right - c.S(26);
