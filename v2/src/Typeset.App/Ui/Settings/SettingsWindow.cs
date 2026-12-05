@@ -23,8 +23,8 @@ internal sealed unsafe partial class SettingsWindow
     private const int MainPadTop = 10;
     private const int MainPadX = 18;
     private const int MainPadBottom = 12;
-    private const int MainGap = 8;
-    private const int PresetBarHeight = 46;
+    private const int MainGap = 16;
+    private const int PresetBarHeight = 52;
     private const int PresetBarTallHeight = 96;
     private const int WheelStep = 48;
 

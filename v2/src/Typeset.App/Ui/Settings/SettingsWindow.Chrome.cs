@@ -263,13 +263,12 @@ internal sealed unsafe partial class SettingsWindow
 
     // ---- dirty bar and toast ----------------------------------------------------------------------------------
 
-    /// <summary>The .dirty-bar's rect: centered on the main column, 10 px above the bottom.</summary>
+    /// <summary>The dirty bar's rect: centered on the main column, 10 px above the bottom, 46 px tall.</summary>
     private RECT DirtyBarRect(Canvas c, int width, int height)
     {
-        int barHeight = S(6) + c.ControlHeight + S(6) + S(2);
-        int gap = S(10);
-        int barWidth = S(14) + S(7) + gap + c.TextWidth(DirtyText, c.Fonts.Body) + gap
-            + c.ButtonWidth("Save", "Ctrl S", ButtonStyle.Primary) + gap + c.ButtonWidth("Revert", "Esc") + S(8) + S(2);
+        int barHeight = S(46);
+        int barWidth = S(16) + S(6) + S(8) + c.TextWidth(DirtyText, c.Fonts.Body) + S(16)
+            + c.ButtonWidth("Save", "Ctrl S", ButtonStyle.Primary) + S(8) + c.ButtonWidth("Revert", "Esc") + S(7);
         int columnLeft = S(RailWidth);
         int left = columnLeft + (width - columnLeft - barWidth) / 2;
         return Canvas.Rect(left, height - S(10) - barHeight, barWidth, barHeight);
@@ -279,61 +278,51 @@ internal sealed unsafe partial class SettingsWindow
     {
         SettingsTheme t = _theme;
         int buttonHeight = c.ControlHeight;
-        int barHeight = bar.Bottom - bar.Top;
         int textWidth = c.TextWidth(DirtyText, c.Fonts.Body);
         int saveWidth = c.ButtonWidth("Save", "Ctrl S", ButtonStyle.Primary);
         int revertWidth = c.ButtonWidth("Revert", "Esc");
-        int gap = S(10);
 
         // Clicks on the bar's background must not reach the page under it.
         c.Block(bar);
-        c.Box(bar, t.DirtyBarBg, t.Border2, barHeight / 2);
+        c.Box(bar, t.DirtyBarBg, t.Border2, S(10));
 
-        int x = bar.Left + S(1) + S(14);
-        int mid = bar.Top + barHeight / 2;
-        int dot = S(7);
+        int x = bar.Left + S(16);
+        int mid = (bar.Top + bar.Bottom) / 2;
+        int dot = S(6);
         c.Ellipse(Canvas.Rect(x, mid - dot / 2, dot, dot), t.P.Accent, null);
-        x += dot + gap;
+        x += dot + S(8);
         c.Text(new RECT { Left = x, Top = bar.Top, Right = x + textWidth, Bottom = bar.Bottom }, DirtyText, c.Fonts.Body, t.P.Text);
-        x += textWidth + gap;
+        x += textWidth + S(16);
         int buttonTop = mid - buttonHeight / 2;
         c.Button(Canvas.Rect(x, buttonTop, saveWidth, buttonHeight), "Save", ButtonStyle.Primary, SaveCurrent, kbd: "Ctrl S");
-        x += saveWidth + gap;
+        x += saveWidth + S(8);
         c.Button(Canvas.Rect(x, buttonTop, revertWidth, buttonHeight), "Revert", ButtonStyle.Normal, RevertCurrent, kbd: "Esc");
     }
 
-    /// <summary>The in-window .toast pill's rect, centered over the main column with its bottom at <paramref name="bottom"/>.</summary>
+    /// <summary>The in-window toast's rect, centered over the main column with its bottom at <paramref name="bottom"/>.</summary>
     private RECT ToastRect(Canvas c, int width, int bottom)
     {
-        int textWidth = c.TextWidth(_toastText!, c.Fonts.BodySemibold);
+        int textWidth = c.TextWidth(_toastText!, c.Fonts.Body);
         int columnLeft = S(RailWidth);
         int maxWidth = width - columnLeft - 2 * S(MainPadX);
-        int pillWidth = Math.Min(S(14) + S(7) + S(8) + textWidth + S(16) + S(2), maxWidth);
-        int pillHeight = S(8) + S(16) + S(8) + S(2);
-        int left = columnLeft + (width - columnLeft - pillWidth) / 2;
-        return Canvas.Rect(left, bottom - pillHeight, pillWidth, pillHeight);
+        int boxWidth = Math.Min(S(12) + S(16) + S(8) + textWidth + S(14), maxWidth);
+        int boxHeight = S(40);
+        int left = columnLeft + (width - columnLeft - boxWidth) / 2;
+        return Canvas.Rect(left, bottom - boxHeight, boxWidth, boxHeight);
     }
 
-    /// <summary>The toast pill. It records no click target (pointer-events: none in the CSS).</summary>
-    private void PaintToast(Canvas c, RECT pill)
+    /// <summary>The toast: a card with a status disc and the message. It records no click target.</summary>
+    private void PaintToast(Canvas c, RECT box)
     {
         SettingsTheme t = _theme;
-        int pillHeight = pill.Bottom - pill.Top;
-        c.Box(pill, t.ToastBg, t.ToastBorder, pillHeight / 2);
-
-        int dotColor = _toastKind switch
-        {
-            ToastKind.Error => 0xF87171,
-            ToastKind.Info => 0xA1A1AA,
-            _ => t.P.Accent,
-        };
-        int dot = S(7);
-        int x = pill.Left + S(1) + S(14);
-        int mid = pill.Top + pillHeight / 2;
-        c.Ellipse(Canvas.Rect(x, mid - dot / 2, dot, dot), dotColor, null);
-        x += dot + S(8);
-        c.Text(new RECT { Left = x, Top = pill.Top, Right = pill.Right - S(16), Bottom = pill.Bottom },
-            _toastText!, c.Fonts.BodySemibold, t.ToastText, DT_LEFT | DT_END_ELLIPSIS);
+        c.Box(box, t.ToastBg, t.ToastBorder, S(8));
+        int disc = S(16);
+        int x = box.Left + S(12);
+        int mid = (box.Top + box.Bottom) / 2;
+        StatusDisc.Paint(c, Canvas.Rect(x, mid - disc / 2, disc, disc), _toastKind);
+        x += disc + S(8);
+        c.Text(new RECT { Left = x, Top = box.Top, Right = box.Right - S(14), Bottom = box.Bottom },
+            _toastText!, c.Fonts.Body, t.ToastText, DT_LEFT | DT_END_ELLIPSIS);
     }
 
     // ---- confirm prompt ---------------------------------------------------------------------------------------

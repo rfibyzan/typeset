@@ -60,193 +60,189 @@ internal sealed class AppSettingsPage : ISettingsPage
         if (_recording >= 0 && _w.Popover is not null)
             StopRecording();
 
-        int y = c.PageTitle(top, "Settings", "Shortcuts and app info.") + c.S(8);
-        int gap = c.S(6);
+        int y = c.PageTitle(top, "Settings", "Shortcuts and app info.");
+        int lineHeight = c.S(16);
+        PaintVersionLine(c, y + c.S(6), lineHeight);
+        y += c.S(6) + lineHeight + c.S(12);
+
+        int gap = c.S(12);
         int cardBottom = _updateCard.Paint(c, y);
         if (cardBottom > y)
             y = cardBottom + gap;
-        y = PaintTheme(c, y) + gap;
-        y = PaintAlwaysOnTop(c, y) + gap;
+        y = PaintAppearance(c, y) + gap;
         y = PaintShortcuts(c, y) + gap;
         y = PaintBackup(c, y) + gap;
-        y = PaintReset(c, y) + c.S(8);
-
-        int height = c.S(16);
-        PaintVersionLine(c, y, height);
-        return y + height + c.S(4);
+        y = PaintReset(c, y);
+        return y + c.S(4);
     }
 
-    /// <summary>.app-ver: <c>Typeset v&lt;ver&gt; • View Changelog • Check for updates</c>, centered; the two links are underlined and turn accent on hover.</summary>
+    /// <summary>The version line under the subtitle: <c>Typeset v&lt;ver&gt; · View Changelog · Check for updates</c>, the links underlined.</summary>
     private void PaintVersionLine(Canvas c, int top, int height)
     {
         SettingsTheme t = c.Theme;
-        nint plain = c.Fonts.MonoSmall, link = c.Fonts.MonoSmallUnderline;
-        string head = $"Typeset v{AppVersion.Current} • ";
-        const string changelog = "View Changelog", check = "Check for updates";
-        int headWidth = c.TextWidth(head, plain), sepWidth = c.TextWidth(" • ", plain);
-        int changelogWidth = c.TextWidth(changelog, link), checkWidth = c.TextWidth(check, link);
-        int x = Math.Max(0, (c.Width - (headWidth + changelogWidth + sepWidth + checkWidth)) / 2);
-
-        c.Text(new RECT { Left = x, Top = top, Right = x + headWidth, Bottom = top + height }, head, plain, t.P.Subtle);
+        nint plain = c.Fonts.Small;
+        string head = $"Typeset v{AppVersion.Current}";
+        const string sep = "  ·  ", changelog = "View Changelog", check = "Check for updates";
+        int x = 0;
+        int headWidth = c.TextWidth(head, plain), sepWidth = c.TextWidth(sep, plain);
+        c.Text(new RECT { Left = x, Top = top, Right = x + headWidth, Bottom = top + height }, head, plain, t.P.Muted);
         x += headWidth;
-        x = VersionLink(c, x, top, height, changelog, changelogWidth, () => UpdateCard.OpenChangelog(_w.Updates?.Offer, _w.Hwnd)) + sepWidth;
-        c.Text(new RECT { Left = x - sepWidth, Top = top, Right = x, Bottom = top + height }, " • ", plain, t.P.Subtle);
-        VersionLink(c, x, top, height, check, checkWidth, () => _w.Updates?.CheckNow(true));
+        c.Text(new RECT { Left = x, Top = top, Right = x + sepWidth, Bottom = top + height }, sep, plain, t.P.Muted);
+        x = VersionLink(c, x + sepWidth, top, height, changelog, () => UpdateCard.OpenChangelog(_w.Updates?.Offer, _w.Hwnd));
+        c.Text(new RECT { Left = x, Top = top, Right = x + sepWidth, Bottom = top + height }, sep, plain, t.P.Muted);
+        VersionLink(c, x + sepWidth, top, height, check, () => _w.Updates?.CheckNow(true));
     }
 
-    private static int VersionLink(Canvas c, int x, int top, int height, string text, int width, Action onClick)
+    private static int VersionLink(Canvas c, int x, int top, int height, string text, Action onClick)
     {
-        RECT r = new() { Left = x, Top = top, Right = x + width, Bottom = top + height };
+        RECT r = new() { Left = x, Top = top, Right = x + c.TextWidth(text, c.Fonts.SmallUnderline), Bottom = top + height };
         bool hover = c.Hit(r, onClick);
-        c.Text(r, text, c.Fonts.MonoSmallUnderline, hover ? c.Theme.P.Accent : c.Theme.P.Subtle);
+        c.Text(r, text, c.Fonts.SmallUnderline, hover ? c.Theme.P.Muted : c.Theme.P.Text);
         return r.Right;
     }
 
-    private static int RowHeight(Canvas c) => c.S(6) + c.ControlHeight + c.S(6);
+    private static int RowHeight(Canvas c) => c.S(StyleRows.RowHeight);
 
-    private int PaintTheme(Canvas c, int top)
+    /// <summary>A card with a title and <paramref name="rows"/> rows of <see cref="RowHeight"/>, divided by 1 px lines, and an optional description under the title.</summary>
+    private static RECT CardFor(Canvas c, int top, int rows, bool description = false) =>
+        Canvas.Rect(0, top, c.Width, c.CardPad + c.S(20) + (description ? c.S(18) : 0) + c.S(12)
+            + rows * RowHeight(c) + (rows - 1) * Math.Max(1, c.S(1)) + c.CardPad - c.S(6));
+
+    /// <summary>Draws the divider above a row after the first; returns the row's top.</summary>
+    private static int NextRow(Canvas c, RECT card, int y, int index)
     {
-        int rowHeight = RowHeight(c);
-        RECT card = Canvas.Rect(0, top, c.Width, c.S(1) + rowHeight + c.S(1));
-        c.Card(card);
-        RowLabel(c, card, top + c.S(1), rowHeight, "Theme");
-        int width = c.SegmentWidth(ThemeLabels);
-        int ctlTop = top + c.S(1) + (rowHeight - c.ControlHeight) / 2;
-        c.Segment(Canvas.Rect(card.Right - c.S(14) - width, ctlTop, width, c.ControlHeight), ThemeLabels,
-            Store.IsDarkTheme ? 1 : 0, SetTheme);
-        return card.Bottom;
-    }
-
-    private int PaintAlwaysOnTop(Canvas c, int top)
-    {
-        int rowHeight = RowHeight(c);
-        RECT card = Canvas.Rect(0, top, c.Width, c.S(1) + rowHeight + c.S(1) + rowHeight + c.S(1));
-        c.Card(card);
-        int switchLeft = card.Right - c.S(14) - c.S(28);
-        int y = top + c.S(1);
-        RowLabel(c, card, y, rowHeight, "Always on Top");
-        bool on = Store.AlwaysOnTop;
-        c.Switch(Canvas.Rect(switchLeft, y, c.S(28), rowHeight), on, () => SetAlwaysOnTop(!on));
-
-        y += rowHeight;
-        c.Divider(card.Left + c.S(1), card.Right - c.S(1), y);
-        y += c.S(1);
-        // As in 1.0.17: a partial selection gets font, size, style and color only.
-        RECT label = new() { Left = card.Left + c.S(14), Top = y, Right = switchLeft - c.S(10), Bottom = y + rowHeight };
-        c.Text(label, "Smart Inline Format", c.Fonts.BodyMedium, c.Theme.P.Text);
-        int nameWidth = c.TextWidth("Smart Inline Format", c.Fonts.BodyMedium);
-        c.Text(new RECT { Left = label.Left + nameWidth + c.S(6), Top = y, Right = label.Right, Bottom = label.Bottom },
-            "· partial selection keeps paragraph spacing", c.Fonts.Small, c.Theme.Dim);
-        bool inline = Store.SmartInline;
-        c.Switch(Canvas.Rect(switchLeft, y, c.S(28), rowHeight), inline, () => SetSmartInline(!inline));
-        return card.Bottom;
+        if (index == 0)
+            return y;
+        c.Divider(card.Left + c.CardPad, card.Right - c.CardPad, y);
+        return y + Math.Max(1, c.S(1));
     }
 
     private static void RowLabel(Canvas c, RECT card, int rowTop, int rowHeight, string text) =>
-        c.Text(new RECT { Left = card.Left + c.S(14), Top = rowTop, Right = card.Right - c.S(14), Bottom = rowTop + rowHeight },
-            text, c.Fonts.BodyMedium, c.Theme.P.Text);
+        c.Text(new RECT { Left = card.Left + c.CardPad, Top = rowTop, Right = card.Right - c.CardPad, Bottom = rowTop + rowHeight },
+            text, c.Fonts.Body, c.Theme.P.Text);
+
+    /// <summary>Appearance: Theme, Always on Top and Smart Inline Format, each control on the right.</summary>
+    private int PaintAppearance(Canvas c, int top)
+    {
+        int rowHeight = RowHeight(c);
+        RECT card = CardFor(c, top, 3);
+        c.Card(card);
+        int y = c.CardHeading(card, "Appearance");
+        int right = card.Right - c.CardPad;
+        int CtlTop(int rowTop) => rowTop + (rowHeight - c.ControlHeight) / 2;
+
+        y = NextRow(c, card, y, 0);
+        RowLabel(c, card, y, rowHeight, "Theme");
+        int width = c.SegmentWidth(ThemeLabels);
+        c.Segment(Canvas.Rect(right - width, CtlTop(y), width, c.ControlHeight), ThemeLabels, Store.IsDarkTheme ? 1 : 0, SetTheme);
+        y += rowHeight;
+
+        y = NextRow(c, card, y, 1);
+        RowLabel(c, card, y, rowHeight, "Always on Top");
+        bool on = Store.AlwaysOnTop;
+        c.Switch(Canvas.Rect(right - c.SwitchWidth, y, c.SwitchWidth, rowHeight), on, () => SetAlwaysOnTop(!on));
+        y += rowHeight;
+
+        y = NextRow(c, card, y, 2);
+        // As in 1.0.17: a partial selection gets font, size, style and color only.
+        RowLabel(c, card, y, rowHeight, "Smart Inline Format");
+        int nameWidth = c.TextWidth("Smart Inline Format", c.Fonts.Body);
+        int noteLeft = card.Left + c.CardPad + nameWidth + c.S(10);
+        c.Text(new RECT { Left = noteLeft, Top = y, Right = right - c.SwitchWidth - c.S(12), Bottom = y + rowHeight },
+            "Partial selection keeps paragraph spacing", c.Fonts.Small, c.Theme.P.Muted, DT_LEFT | DT_END_ELLIPSIS);
+        bool inline = Store.SmartInline;
+        c.Switch(Canvas.Rect(right - c.SwitchWidth, y, c.SwitchWidth, rowHeight), inline, () => SetSmartInline(!inline));
+        return card.Bottom;
+    }
+
+    /// <summary>The card's description line under its title; returns the y of the first row.</summary>
+    private static int Description(Canvas c, RECT card, string text)
+    {
+        int top = card.Top + c.CardPad + c.S(20) + c.S(2);
+        c.Text(new RECT { Left = card.Left + c.CardPad, Top = top, Right = card.Right - c.CardPad, Bottom = top + c.S(16) },
+            text, c.Fonts.Small, c.Theme.P.Muted, DT_LEFT | DT_END_ELLIPSIS);
+        return card.Top + c.CardPad + c.S(20) + c.S(18) + c.S(12);
+    }
 
     private int PaintShortcuts(Canvas c, int top)
     {
         SettingsTheme t = c.Theme;
-        int rowHeight = c.S(26);
-        int noteHeight = c.S(4) + c.S(14) + c.S(5);
-        int headingBottom = top + c.S(7) + c.S(14);
-        int bottom = headingBottom + Rows.Length * rowHeight + (Rows.Length - 1) + noteHeight + c.S(1);
-        RECT card = Canvas.Rect(0, top, c.Width, bottom - top);
+        int rowHeight = RowHeight(c);
+        RECT card = CardFor(c, top, Rows.Length, description: true);
         c.Card(card);
         c.CardHeading(card, "Global Keyboard Shortcuts");
+        int y = Description(c, card, _recording >= 0
+            ? "Combos used by other apps can't be captured. Esc cancels."
+            : "Click Edit, then press a new shortcut. Shortcuts already in use will be rejected with a warning.");
 
-        int y = headingBottom;
-        int editWidth = c.TextWidth("Edit", c.Fonts.Small) + c.S(8);
+        int right = card.Right - c.CardPad;
+        int editWidth = c.ButtonWidth("Edit", style: ButtonStyle.Ghost);
         for (int i = 0; i < Rows.Length; i++)
         {
-            if (i > 0)
-            {
-                c.Divider(card.Left + c.S(1), card.Right - c.S(1), y);
-                y += c.S(1);
-            }
+            y = NextRow(c, card, y, i);
             int row = i;
             bool recording = _recording == i;
-            RECT rowRect = Canvas.Rect(card.Left + c.S(1), y, card.Right - card.Left - c.S(2), rowHeight);
-            int rowBg = t.P.Panel;
-            if (recording)
-            {
-                rowBg = Gdi.Blend(t.P.Panel, t.P.Accent, 0.12);
-                c.Fill(rowRect, rowBg);
-            }
+            RowLabel(c, card, y, rowHeight, Rows[i].Label);
 
-            c.Text(new RECT { Left = card.Left + c.S(14), Top = y, Right = card.Right - c.S(14), Bottom = y + rowHeight },
-                Rows[i].Label, c.Fonts.Body, t.P.Text);
+            int ctlTop = y + (rowHeight - c.ControlHeight) / 2;
+            c.Button(Canvas.Rect(right - editWidth, ctlTop, editWidth, c.ControlHeight), "Edit", ButtonStyle.Ghost, () => StartRecording(row));
 
-            RECT edit = Canvas.Rect(card.Right - c.S(14) - editWidth + c.S(4), y, editWidth, rowHeight);
-            bool hover = c.Hit(edit, () => StartRecording(row));
-            c.Text(new RECT { Left = edit.Left, Top = y, Right = edit.Right - c.S(4), Bottom = y + rowHeight }, "Edit", c.Fonts.Small,
-                hover ? t.P.Accent : t.Dim, DT_RIGHT);
-
-            int comboRight = edit.Left - c.S(10);
-            int comboColor = t.P.Accent;
-            string combo = _combos[i];
+            int chipRight = right - editWidth - c.S(8);
+            string combo = recording ? "Press a new shortcut…" : _combos[i];
+            nint font = c.Fonts.Small;
+            int chipWidth = c.TextWidth(combo, font) + c.S(12);
+            int chipHeight = c.S(20);
+            RECT chip = Canvas.Rect(chipRight - chipWidth, y + (rowHeight - chipHeight) / 2, chipWidth, chipHeight);
+            int ink = t.P.Muted;
             if (recording)
             {
                 double phase = Environment.TickCount64 % 1000 / 1000.0;
-                comboColor = Gdi.Blend(rowBg, t.P.Accent, 0.45 + 0.55 * Math.Abs(2 * phase - 1));
-                combo = "Press a new shortcut… (Esc to cancel)";
+                ink = Gdi.Blend(t.P.Panel, t.P.Text, 0.45 + 0.55 * Math.Abs(2 * phase - 1));
             }
-            c.Text(new RECT { Left = card.Left + c.S(120), Top = y, Right = comboRight, Bottom = y + rowHeight }, combo, c.Fonts.Mono,
-                comboColor, DT_RIGHT | DT_END_ELLIPSIS);
+            c.Box(chip, recording ? t.MutedFill : t.P.Panel, recording ? t.Ring : t.Border2, c.S(4));
+            c.Text(chip, combo, font, ink, DT_CENTER);
             y += rowHeight;
         }
-
-        c.Text(new RECT { Left = card.Left + c.S(14), Top = y + c.S(4), Right = card.Right - c.S(14), Bottom = y + c.S(4) + c.S(14) },
-            _recording >= 0
-                ? "Combos used by other apps can't be captured."
-                : "Click Edit, then press a new shortcut. Shortcuts already in use will be rejected with a warning.",
-            c.Fonts.Small, t.P.Subtle, DT_LEFT | DT_END_ELLIPSIS);
         return card.Bottom;
     }
 
     private int PaintBackup(Canvas c, int top)
     {
-        SettingsTheme t = c.Theme;
         int rowHeight = RowHeight(c);
-        int noteHeight = c.S(4) + c.S(14) + c.S(5);
-        RECT card = Canvas.Rect(0, top, c.Width, c.S(1) + rowHeight + noteHeight + c.S(1));
+        RECT card = CardFor(c, top, 1, description: true);
         c.Card(card);
-        RowLabel(c, card, top + c.S(1), rowHeight, "Preset Backup");
+        c.CardHeading(card, "Preset Backup");
+        int y = Description(c, card, "Save presets to JSON (a cloud drive syncs PCs). Import merges the file here.");
 
-        int ctlTop = top + c.S(1) + (rowHeight - c.ControlHeight) / 2;
+        RowLabel(c, card, y, rowHeight, "Presets file");
+        int ctlTop = y + (rowHeight - c.ControlHeight) / 2;
         int importWidth = c.ButtonWidth("Import");
         int exportWidth = c.ButtonWidth("Export");
-        int x = card.Right - c.S(14) - importWidth;
+        int x = card.Right - c.CardPad - importWidth;
         c.Button(Canvas.Rect(x, ctlTop, importWidth, c.ControlHeight), "Import", ButtonStyle.Normal, ImportPresets);
-        x -= c.S(6) + exportWidth;
+        x -= c.S(8) + exportWidth;
         c.Button(Canvas.Rect(x, ctlTop, exportWidth, c.ControlHeight), "Export", ButtonStyle.Normal, ExportPresets);
-
-        int noteTop = top + c.S(1) + rowHeight + c.S(4);
-        c.Text(new RECT { Left = card.Left + c.S(14), Top = noteTop, Right = card.Right - c.S(14), Bottom = noteTop + c.S(14) },
-            "Save presets to JSON (cloud drive syncs PCs). Import merges the file here.", c.Fonts.Small, t.P.Subtle, DT_LEFT | DT_END_ELLIPSIS);
         return card.Bottom;
     }
 
     private int PaintReset(Canvas c, int top)
     {
         SettingsTheme t = c.Theme;
-        int height = c.S(1) + c.S(7) + c.S(30) + c.S(7) + c.S(1);
+        int height = c.CardPad + c.S(20) + c.S(18) + c.CardPad;
         RECT card = Canvas.Rect(0, top, c.Width, height);
-        c.Box(card, t.P.Panel, Gdi.Blend(t.P.Panel, t.Danger, 0.3), c.S(12));
+        c.Card(card);
         _resetCard = c.ToWindow(card);
 
-        int textLeft = card.Left + c.S(14);
-        int nameTop = top + c.S(1) + c.S(7);
-        c.Text(new RECT { Left = textLeft, Top = nameTop, Right = card.Right - c.S(120), Bottom = nameTop + c.S(16) },
-            "Reset", c.Fonts.BodyMedium, t.P.Text);
-        c.Text(new RECT { Left = textLeft, Top = nameTop + c.S(17), Right = card.Right - c.S(120), Bottom = nameTop + c.S(30) },
+        int textLeft = card.Left + c.CardPad;
+        int nameTop = top + c.CardPad;
+        c.Text(new RECT { Left = textLeft, Top = nameTop, Right = card.Right - c.S(120), Bottom = nameTop + c.S(20) },
+            "Reset", c.Fonts.CardTitle, t.P.Text);
+        c.Text(new RECT { Left = textLeft, Top = nameTop + c.S(22), Right = card.Right - c.S(120), Bottom = nameTop + c.S(38) },
             "Restore all presets and settings to defaults", c.Fonts.Small, t.P.Muted, DT_LEFT | DT_END_ELLIPSIS);
 
         int width = c.ButtonWidth("Reset", style: ButtonStyle.Danger);
         int ctlTop = top + (height - c.ControlHeight) / 2;
-        c.Button(Canvas.Rect(card.Right - c.S(14) - width, ctlTop, width, c.ControlHeight), "Reset", ButtonStyle.Danger, AskReset);
+        c.Button(Canvas.Rect(card.Right - c.CardPad - width, ctlTop, width, c.ControlHeight), "Reset", ButtonStyle.Danger, AskReset);
         return card.Bottom;
     }
 

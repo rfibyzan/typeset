@@ -19,21 +19,18 @@ internal sealed class UpdateCard(SettingsWindow window)
 
         SettingsTheme t = c.Theme;
         UpdatePhase phase = updates.Phase;
-        int bg = t.IsDark ? 0x141113 : 0xFFF5F6;
-        int border = Gdi.Blend(bg, 0xF43F5E, 0.35);
-
-        int height = c.S(1) + c.S(8) + c.S(16) + c.S(2) + c.S(14) + c.S(11) + c.S(1);
+        int height = c.CardPad + c.S(18) + c.S(2) + c.S(16) + c.CardPad;
         RECT card = Canvas.Rect(0, top, c.Width, height);
         c.Block(card);
-        c.Box(card, bg, border, c.S(12));
+        c.Card(card);
 
-        int left = card.Left + c.S(1) + c.S(18);
-        int right = card.Right - c.S(1) - c.S(18);
-        int contentTop = card.Top + c.S(1) + c.S(8);
-        int contentMid = (card.Top + c.S(1) + c.S(8) + card.Bottom - c.S(1) - c.S(11)) / 2;
+        int left = card.Left + c.CardPad;
+        int right = card.Right - c.CardPad;
+        int contentTop = card.Top + c.CardPad;
+        int contentMid = (card.Top + card.Bottom) / 2;
 
         // Buttons, right to left.
-        int buttonHeight = c.S(24);
+        int buttonHeight = c.ControlHeight;
         int buttonTop = contentMid - buttonHeight / 2;
         int x = right;
         string update = "Update to v" + offer.Version;
@@ -55,7 +52,7 @@ internal sealed class UpdateCard(SettingsWindow window)
 
         // Title and version.
         int titleWidth = c.TextWidth("Update Available", c.Fonts.UpdateTitle);
-        c.Text(new RECT { Left = left, Top = contentTop, Right = left + titleWidth, Bottom = contentTop + c.S(16) },
+        c.Text(new RECT { Left = left, Top = contentTop, Right = left + titleWidth, Bottom = contentTop + c.S(18) },
             "Update Available", c.Fonts.UpdateTitle, t.P.Text);
         int vx = left + titleWidth + c.S(8);
         PaintVersion(c, vx, contentTop, textRight, updates, offer);
@@ -68,9 +65,9 @@ internal sealed class UpdateCard(SettingsWindow window)
             UpdatePhase.Failed => "Update failed. Try again.",
             _ => offer.Notes,
         };
-        int noteTop = contentTop + c.S(16) + c.S(2);
-        c.Text(new RECT { Left = left, Top = noteTop, Right = textRight, Bottom = noteTop + c.S(14) },
-            note, c.Fonts.Small, t.P.Subtle, DT_LEFT | DT_END_ELLIPSIS);
+        int noteTop = contentTop + c.S(18) + c.S(2);
+        c.Text(new RECT { Left = left, Top = noteTop, Right = textRight, Bottom = noteTop + c.S(16) },
+            note, c.Fonts.Small, t.P.Muted, DT_LEFT | DT_END_ELLIPSIS);
 
         if (phase is UpdatePhase.Downloading or UpdatePhase.Installing)
             PaintBar(c, card, updates);
@@ -80,13 +77,13 @@ internal sealed class UpdateCard(SettingsWindow window)
     private static void PaintVersion(Canvas c, int x, int top, int maxRight, UpdateService updates, UpdateManifest offer)
     {
         SettingsTheme t = c.Theme;
-        int rowHeight = c.S(16);
-        string versions = $"v{AppVersion.Current} -> v{offer.Version}";
+        int rowHeight = c.S(18);
+        string versions = $"v{AppVersion.Current} → v{offer.Version}";
         x = Segment(c, x, top, rowHeight, maxRight, versions, t.P.Muted);
         UpdatePhase phase = updates.Phase;
         if (phase is not (UpdatePhase.Downloading or UpdatePhase.Installing))
             return;
-        x = Segment(c, x, top, rowHeight, maxRight, " • ", t.P.Muted);
+        x = Segment(c, x, top, rowHeight, maxRight, " · ", t.P.Muted);
         if (phase == UpdatePhase.Downloading && updates.Percent >= 0)
         {
             Segment(c, x, top, rowHeight, maxRight, updates.Percent + "%", t.P.Accent);
@@ -99,10 +96,10 @@ internal sealed class UpdateCard(SettingsWindow window)
 
     private static int Segment(Canvas c, int x, int top, int height, int maxRight, string text, int color)
     {
-        int width = c.TextWidth(text, c.Fonts.Mono);
+        int width = c.TextWidth(text, c.Fonts.Small);
         if (x >= maxRight)
             return x + width;
-        c.Text(new RECT { Left = x, Top = top, Right = Math.Min(x + width, maxRight), Bottom = top + height }, text, c.Fonts.Mono, color);
+        c.Text(new RECT { Left = x, Top = top, Right = Math.Min(x + width, maxRight), Bottom = top + height }, text, c.Fonts.Small, color);
         return x + width;
     }
 
@@ -110,7 +107,7 @@ internal sealed class UpdateCard(SettingsWindow window)
     private static void PaintSpinner(Canvas c, int x, int y, int size)
     {
         SettingsTheme t = c.Theme;
-        int bg = t.IsDark ? 0x141113 : 0xFFF5F6;
+        int bg = t.P.Panel;
         int stroke = Math.Max(2, c.S(2));
         c.Ellipse(Canvas.Rect(x + stroke / 2, y + stroke / 2, size - stroke, size - stroke), null,
             Gdi.Blend(bg, t.P.Accent, 0.3), stroke);
@@ -130,7 +127,7 @@ internal sealed class UpdateCard(SettingsWindow window)
     private static void PaintBar(Canvas c, RECT card, UpdateService updates)
     {
         SettingsTheme t = c.Theme;
-        // The card's corner radius is 12 px; stay clear of the curve instead of clipping to it.
+        // The card's corner radius is 8 px; stay clear of the curve instead of clipping to it.
         int inset = c.S(5);
         int barLeft = card.Left + inset, barRight = card.Right - inset;
         int barHeight = c.S(3);
@@ -158,7 +155,7 @@ internal sealed class UpdateCard(SettingsWindow window)
             c.Fill(new RECT { Left = barLeft + fillLeft, Top = barTop, Right = barLeft + fillRight, Bottom = barTop + barHeight }, t.P.Accent);
     }
 
-    /// <summary>A .btn-ghost pill whose right edge is <paramref name="right"/>; returns its left edge.</summary>
+    /// <summary>A ghost button whose right edge is <paramref name="right"/>; returns its left edge.</summary>
     private static int Ghost(Canvas c, int right, int top, int height, string label, Action onClick, bool disabled = false)
     {
         int width = c.ButtonWidth(label, style: ButtonStyle.Ghost) + c.S(4);
@@ -166,16 +163,12 @@ internal sealed class UpdateCard(SettingsWindow window)
         return right - width;
     }
 
-    /// <summary>The .btn-white pill (always light, dark text). In the light theme it gets a hairline so it shows on the pale card.</summary>
+    /// <summary>A primary button whose right edge is <paramref name="right"/>; returns its left edge.</summary>
     private static int Primary(Canvas c, int right, int top, int height, string label, Action onClick)
     {
-        SettingsTheme t = c.Theme;
-        int width = c.S(14) + c.TextWidth(label, c.Fonts.SmallSemibold) + c.S(14) + c.S(2);
-        RECT r = Canvas.Rect(right - width, top, width, height);
-        bool hover = c.Hit(r, onClick);
-        c.Box(r, hover ? 0xFFFFFF : 0xF5F5F7, t.IsDark ? null : t.Border2, height / 2);
-        c.Text(r, label, c.Fonts.SmallSemibold, 0x0B0B0D, DT_CENTER);
-        return r.Left;
+        int width = c.ButtonWidth(label, style: ButtonStyle.Primary) + c.S(4);
+        c.Button(Canvas.Rect(right - width, top, width, height), label, ButtonStyle.Primary, onClick);
+        return right - width;
     }
 
     /// <summary>Opens the release notes page. Only URLs under the project's releases page are opened; failures are ignored.</summary>

@@ -58,7 +58,7 @@ internal sealed class PresetBar
     private (int Left, int Right, int Top) Inner(Canvas c, RECT r)
     {
         int h = c.ControlHeight;
-        return (r.Left + c.S(11), r.Right - c.S(11), r.Top + (r.Bottom - r.Top - h) / 2);
+        return (r.Left + c.S(12), r.Right - c.S(12), r.Top + (r.Bottom - r.Top - h) / 2);
     }
 
     // ---- view -------------------------------------------------------------------------------------------------
@@ -71,23 +71,28 @@ internal sealed class PresetBar
         int h = c.ControlHeight, gap = c.S(8);
         bool missing = Session.CurrentMissing;
 
-        int deleteW = c.ButtonWidth("Delete", style: ButtonStyle.Danger);
+        int deleteW = c.ButtonWidth("Delete", style: ButtonStyle.Ghost);
         int renameW = c.ButtonWidth("Rename");
         int newW = c.ButtonWidth("New");
         int x = right - deleteW;
-        c.Button(Canvas.Rect(x, top, deleteW, h), "Delete", ButtonStyle.Danger, AskDelete, missing);
+        c.Button(Canvas.Rect(x, top, deleteW, h), "Delete", ButtonStyle.Ghost, AskDelete, missing);
         x -= gap + renameW;
         c.Button(Canvas.Rect(x, top, renameW, h), "Rename", ButtonStyle.Normal, StartRename, missing);
         x -= gap + newW;
         c.Button(Canvas.Rect(x, top, newW, h), "New", ButtonStyle.Normal, StartNew);
         x -= gap;
 
-        RECT select = Canvas.Rect(left, top, x - left, h);
+        // "Preset" label, then the select: 240 px, or less when the window is narrow.
+        const string label = "Preset";
+        int labelWidth = c.TextWidth(label, c.Fonts.Small);
+        c.Text(new RECT { Left = left, Top = top, Right = left + labelWidth, Bottom = top + h }, label, c.Fonts.Small, t.P.Muted);
+        left += labelWidth + c.S(10);
+        RECT select = Canvas.Rect(left, top, Math.Min(c.S(240), x - left), h);
         _select = c.ToWindow(select);
         bool hover = c.Hit(select, OpenList);
-        c.Box(select, hover ? c.Hover(t.P.Control) : t.P.Control, hover || _w.Popover is PresetListPopover ? t.P.Subtle : t.Border2, c.S(8));
+        c.Box(select, hover ? t.MutedFill : t.P.Control, _w.Popover is PresetListPopover ? t.Ring : t.Border2, c.S(6));
         string name = Session.Current;
-        int textLeft = select.Left + c.S(9);
+        int textLeft = select.Left + c.S(10);
         int textRight = select.Right - c.S(26);
         int nameWidth = Math.Min(c.TextWidth(name, c.Fonts.Body), textRight - textLeft);
         c.Text(new RECT { Left = textLeft, Top = select.Top, Right = textLeft + nameWidth, Bottom = select.Bottom },
@@ -107,10 +112,10 @@ internal sealed class PresetBar
         _name.Show(false);
         SettingsTheme t = c.Theme;
         int y = r.Top + c.S(10);
-        c.Text(new RECT { Left = r.Left, Top = y, Right = r.Right, Bottom = y + c.S(16) }, "No presets yet", c.Fonts.BodySemibold, t.P.Text, DT_CENTER);
+        c.Text(new RECT { Left = r.Left, Top = y, Right = r.Right, Bottom = y + c.S(18) }, "No presets yet", c.Fonts.CardTitle, t.P.Text, DT_CENTER);
         y += c.S(18);
         c.Text(new RECT { Left = r.Left, Top = y, Right = r.Right, Bottom = y + c.S(14) }, "Create your first preset to start formatting.",
-            c.Fonts.Small, t.P.Subtle, DT_CENTER);
+            c.Fonts.Small, t.P.Muted, DT_CENTER);
         y += c.S(14) + c.S(8);
         int w = c.ButtonWidth("Create preset", style: ButtonStyle.Primary);
         c.Button(Canvas.Rect(r.Left + (r.Right - r.Left - w) / 2, y, w, c.ControlHeight), "Create preset", ButtonStyle.Primary, StartNew);

@@ -207,11 +207,12 @@ internal sealed unsafe class Canvas
     public void Ellipse(RECT r, int? fill, int? border, int borderWidth = 1) =>
         Gdi.Ellipse(Dc, ToWindow(r), fill is { } f ? Ink(f) : null, border is { } b ? Ink(b) : null, borderWidth);
 
-    /// <summary>A small filled down-pointing triangle centered at (cx, cy), half-width <paramref name="half"/>.</summary>
+    /// <summary>A small down chevron centered at (cx, cy), half-width <paramref name="half"/>, 1.5 px stroke.</summary>
     public void Caret(int cx, int cy, int half, int rgb)
     {
-        int x = cx + _originX, y = cy + _originY;
-        Gdi.Polygon(Dc, [new POINT { X = x - half, Y = y - half / 2 }, new POINT { X = x + half, Y = y - half / 2 }, new POINT { X = x, Y = y + half / 2 + 1 }], Ink(rgb));
+        int stroke = Math.Max(1, (int)Math.Round(1.5 * Fonts.Dpi / 96.0));
+        Line(cx - half, cy - half / 2, cx, cy + half / 2, rgb, stroke);
+        Line(cx, cy + half / 2, cx + half, cy - half / 2, rgb, stroke);
     }
 
     // ---- layout pieces ----------------------------------------------------------------------------------------
