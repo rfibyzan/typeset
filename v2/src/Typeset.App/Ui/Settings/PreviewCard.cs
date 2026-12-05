@@ -1,4 +1,5 @@
 using System.Globalization;
+using Typeset.Core.Drawing;
 using Typeset.Core.Editing;
 using static Typeset.App.Win32.NativeMethods;
 
@@ -30,9 +31,9 @@ internal sealed class PreviewCard : IDisposable
         string face = d.Font.Trim() == "" ? "Times New Roman" : d.Font;
         double size = double.TryParse(d.Size, NumberStyles.Float, CultureInfo.InvariantCulture, out double s) && s > 0 ? s : 12;
         double spacing = double.TryParse(look.Spacing, NumberStyles.Float, CultureInfo.InvariantCulture, out double sp) && sp > 0 ? sp : 1.0;
-        // The preview is pinned above the cards, so big sizes are drawn at most 24 px tall and at most 3 lines; the meta line still names the real size.
+        // The preview is pinned above the cards, so big sizes are drawn at most 24 px tall, lines at most 32 px apart and at most 3 lines; the meta line still names the real size.
         int fontPx = Math.Clamp((int)Math.Round(size * look.Scale * c.Fonts.Dpi / 96.0), 1, c.S(MaxFontPx));
-        int lineHeight = Math.Max(1, (int)Math.Round(spacing * fontPx));
+        int lineHeight = PreviewMetrics.LineHeight(spacing, fontPx, c.S(PreviewMetrics.MaxLineHeight));
         bool bold = look.Style.Contains('b'), italic = look.Style.Contains('i');
         nint font = FontFor(face, fontPx, bold, italic);
         int color = ColorMath.TryParseHex(d.Color, out int rgb) ? rgb : t.PaperText;
