@@ -1,7 +1,7 @@
 {
-  "version": "2.0.0",
-  "url": "https://github.com/rfibyzan/typeset/releases/download/v2.0.0/Typeset-2.0.0.zip",
-  "notes": "Typeset 2.0: native rewrite. No WebView, idles under 15 MB, built-in updates.",
-  "size": 1582235,
-  "sha256": "26ee94a7ec6872b02aeb2c4e81c3b71d8873de199e71e28a318191f7c6804f0d"
+    "version":  "2.1.0",
+    "url":  "https://github.com/rfibyzan/typeset/releases/download/v2.1.0/Typeset-2.1.0.zip",
+    "notes":  "Typeset 2.1: new look. Chronos Serif wordmark and icon, pinned preview, zinc light and dark themes.",
+    "size":  1592293,
+    "sha256":  "9040c9c47b3e5b0580af232651355778bb58dd3286c7d3c043a679cfce36e1e3"
 }
