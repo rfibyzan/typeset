@@ -32,15 +32,9 @@ internal sealed class SettingsTheme
     public required int GhostBg { get; init; }
     public required int GhostBorder { get; init; }
     public required int GhostText { get; init; }
-
-    /// <summary>The header badge, removed in the zinc look (Task 4 deletes these).</summary>
-    public required int BadgeBg { get; init; }
-    public required int BadgeBorder { get; init; }
-    public required int BadgeText { get; init; }
     /// <summary>Window button hovers over the header.</summary>
     public required int WinHover { get; init; }
     public required int CloseHover { get; init; }
-    public required int RailActiveBorder { get; init; }
 
     public required int ToastBg { get; init; }
     public required int ToastText { get; init; }
@@ -79,12 +73,8 @@ internal sealed class SettingsTheme
         GhostBg = p.Background,
         GhostBorder = p.Background,
         GhostText = p.Text,
-        BadgeBg = p.MutedFill,
-        BadgeBorder = p.Border,
-        BadgeText = p.Text,
         WinHover = p.MutedFill,
         CloseHover = p.Destructive,
-        RailActiveBorder = p.MutedFill,
         ToastBg = p.Panel,
         ToastText = p.Text,
         ToastBorder = p.Border,

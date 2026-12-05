@@ -97,7 +97,7 @@ internal static unsafe class Program
             }
         });
 
-        settings = new SettingsWindow(store, host, switcher.Toggle);
+        settings = new SettingsWindow(store, host);
         // Exit from the tray quits at once, even with unsaved edits in Settings (no prompt).
         using var tray = new TrayIcon(settings.Open, () => PostQuitMessage(0));
 

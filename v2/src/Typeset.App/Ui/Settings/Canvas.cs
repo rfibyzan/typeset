@@ -198,6 +198,9 @@ internal sealed unsafe class Canvas
 
     public int TextWidth(string text, nint font) => Gdi.Measure(Dc, font, text).Cx;
 
+    /// <summary>An outlined drawing (wordmark, rail icon) fitted and centered in <paramref name="r"/>, antialiased.</summary>
+    public void Glyph(RECT r, Glyph glyph, int rgb) => Gdi.Glyph(Dc, glyph, ToWindow(r), Ink(rgb));
+
     public void Line(int x1, int y1, int x2, int y2, int rgb, int width) =>
         Gdi.Line(Dc, x1 + _originX, y1 + _originY, x2 + _originX, y2 + _originY, Ink(rgb), width);
 

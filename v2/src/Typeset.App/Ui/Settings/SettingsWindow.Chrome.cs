@@ -8,12 +8,8 @@ internal sealed unsafe partial class SettingsWindow
     private const string BrandTitle = "Typeset";
     private const string DirtyText = "Unsaved changes";
 
-    private static readonly (string Title, string Glyph)[] RailButtons =
-    [
-        ("Body Text", "Aa"),
-        ("Caption & Heading", "caption"),
-        ("Settings", "gear"),
-    ];
+    /// <summary>The rail, top to bottom: Body Text (¶), Caption &amp; Heading (§), Settings (a switch).</summary>
+    private static readonly string[] RailButtons = ["Body Text", "Caption & Heading", "Settings"];
 
     private void Paint(nint target)
     {
@@ -90,52 +86,16 @@ internal sealed unsafe partial class SettingsWindow
         c.Fill(new RECT { Right = width, Bottom = h }, t.Panel2);
         c.Fill(new RECT { Top = h - Math.Max(1, S(1)), Right = width, Bottom = h }, t.P.Border);
 
-        // [T] logo: 18 px accent square, radius 4, bold T.
-        int x = S(21);
-        int logo = S(18);
-        RECT logoRect = Canvas.Rect(x, (h - logo) / 2, logo, logo);
-        c.Box(logoRect, t.P.Accent, null, S(4));
-        c.Text(logoRect, "T", c.Fonts.Logo, 0x0B0B0D, DT_CENTER);
-        x = logoRect.Right + S(8);
-
-        int titleWidth = c.TextWidth(BrandTitle, c.Fonts.Brand);
-        c.Text(new RECT { Left = x, Top = 0, Right = x + titleWidth, Bottom = h }, BrandTitle, c.Fonts.Brand, t.P.Text);
-        x += titleWidth + S(8);
+        // The "typeset" wordmark in Chronos Serif, 84×26 at 96 DPI.
+        int markHeight = S(26);
+        int markWidth = (int)Math.Round(markHeight * Glyphs.Wordmark.Width / Glyphs.Wordmark.Height);
+        c.Glyph(Canvas.Rect(S(16), (h - markHeight) / 2, markWidth, markHeight), Glyphs.Wordmark, t.P.Text);
 
         // Window buttons on the right: 30×24, gap 2, 8 px from the edge.
         RECT close = Canvas.Rect(width - S(8) - S(30), (h - S(24)) / 2, S(30), S(24));
         RECT minimize = Canvas.Rect(close.Left - S(2) - S(30), close.Top, S(30), S(24));
         PaintWinButton(c, minimize, isClose: false, () => ShowWindow(_hwnd, SW_MINIMIZE));
         PaintWinButton(c, close, isClose: true, Close);
-
-        PaintBadge(c, x, h, minimize.Left - S(16));
-    }
-
-    private void PaintBadge(Canvas c, int left, int headerHeight, int maxRight)
-    {
-        SettingsTheme t = _theme;
-        string active = _session?.Active is { Length: > 0 } a ? a : "-";
-        string label = "ACTIVE: " + active;
-        int icon = S(13);
-        int textWidth = c.TextWidth(label, c.Fonts.Badge);
-        int width = Math.Min(S(10) + icon + S(6) + textWidth + S(10) + S(2), maxRight - left);
-        int height = S(22);
-        RECT badge = Canvas.Rect(left, (headerHeight - height) / 2, width, height);
-
-        bool hover = c.Hit(badge, _openPopup);
-        c.Box(badge, hover ? c.Hover(t.BadgeBg) : t.BadgeBg, t.BadgeBorder, height / 2);
-
-        // The lightning bolt from the badge SVG (24-unit box).
-        int ix = badge.Left + S(10), iy = badge.Top + (height - icon) / 2;
-        ReadOnlySpan<int> bolt = [13, 2, 3, 14, 12, 14, 11, 22, 21, 10, 12, 10];
-        Span<POINT> points = stackalloc POINT[bolt.Length / 2];
-        for (int i = 0; i < points.Length; i++)
-            points[i] = new POINT { X = ix + bolt[2 * i] * icon / 24, Y = iy + bolt[2 * i + 1] * icon / 24 };
-        Gdi.Polygon(c.Dc, points, t.BadgeText);
-
-        int textLeft = ix + icon + S(6);
-        c.Text(new RECT { Left = textLeft, Top = badge.Top, Right = badge.Right - S(10), Bottom = badge.Bottom },
-            label, c.Fonts.Badge, t.BadgeText, DT_LEFT | DT_END_ELLIPSIS);
     }
 
     private void PaintWinButton(Canvas c, RECT r, bool isClose, Action onClick)
@@ -170,15 +130,14 @@ internal sealed unsafe partial class SettingsWindow
         c.Fill(new RECT { Top = top, Right = w, Bottom = height }, t.Panel2);
         c.Fill(new RECT { Left = w - Math.Max(1, S(1)), Top = top, Right = w, Bottom = height }, t.P.Border);
 
-        int size = S(38);
+        // Three 40 px buttons stacked from the top, 4 px apart.
+        int size = S(40);
         int x = (w - size) / 2;
-        int y = top + S(14);
+        int y = top + S(12);
         for (int i = 0; i < RailButtons.Length; i++)
         {
-            // Body Text and Caption sit at the top, Settings at the bottom.
-            int buttonTop = i == RailButtons.Length - 1 ? height - S(14) - size : y;
-            PaintRailButton(c, Canvas.Rect(x, buttonTop, size, size), i);
-            y += size + S(10);
+            PaintRailButton(c, Canvas.Rect(x, y, size, size), i);
+            y += size + S(4);
         }
     }
 
@@ -187,62 +146,50 @@ internal sealed unsafe partial class SettingsWindow
         SettingsTheme t = _theme;
         bool active = index == _activePage;
         bool hover = c.Hit(r, () => ShowPage(index)) && !active;
-        if (active)
-            c.Box(r, t.P.Panel, t.RailActiveBorder, S(10));
-        else if (hover)
-            c.Box(r, c.Hover(t.Panel2), null, S(10));
-        int ink = active ? t.P.Accent : hover ? t.P.Text : t.Dim;
+        if (active || hover)
+            c.Box(r, t.MutedFill, null, S(8));
+        // Inactive icons at 60 %, as in the design.
+        int ink = active || hover ? t.P.Text : Gdi.Blend(t.Panel2, t.P.Text, 0.6);
         if (index == RailButtons.Length - 1 && !active && _updates is { ShouldShowCard: true })
             PaintRailDot(c, r);
 
-        int box = S(17);
-        int x = r.Left + (r.Right - r.Left - box) / 2, y = r.Top + (r.Bottom - r.Top - box) / 2;
-        int Unit(double u) => (int)Math.Round(u * box / 24);
-        switch (RailButtons[index].Glyph)
+        int box = S(24);
+        RECT icon = Canvas.Rect(r.Left + (r.Right - r.Left - box) / 2, r.Top + (r.Bottom - r.Top - box) / 2, box, box);
+        switch (index)
         {
-            case "Aa":
-                c.Text(r, "Aa", c.Fonts.Rail, ink, DT_CENTER);
+            case 0:
+                c.Glyph(icon, Glyphs.Pilcrow, ink);
                 break;
-            case "caption":
-            {
-                int stroke = Math.Max(2, Unit(2));
-                c.Line(x + Unit(4), y + Unit(6), x + Unit(20), y + Unit(6), ink, stroke);
-                c.Line(x + Unit(4), y + Unit(12), x + Unit(14), y + Unit(12), ink, stroke);
-                c.Line(x + Unit(4), y + Unit(18), x + Unit(18), y + Unit(18), ink, stroke);
+            case 1:
+                c.Glyph(icon, Glyphs.Section, ink);
                 break;
-            }
             default:
-                PaintGear(c, x + box / 2, y + box / 2, box, ink, active ? t.P.Panel : hover ? c.Hover(t.Panel2) : t.Panel2);
+                PaintSwitchIcon(c, icon, ink, active || hover ? t.MutedFill : t.Panel2);
                 break;
         }
     }
 
-    /// <summary>The .rail-dot: 7 px, 4 px out past the button's top-right corner, ringed in the rail's color.</summary>
+    /// <summary>The Settings icon: a switch outline (19×11 track, 1.75 stroke) with a 6 px knob on the right, in a 24-unit box.</summary>
+    private static void PaintSwitchIcon(Canvas c, RECT box, int ink, int background)
+    {
+        double u = (box.Right - box.Left) / 24.0;
+        int U(double v) => (int)Math.Round(v * u);
+        int stroke = Math.Max(1, U(1.75));
+        RECT track = new() { Left = box.Left + U(2.5), Top = box.Top + U(6.5), Right = box.Left + U(21.5), Bottom = box.Top + U(17.5) };
+        int radius = (track.Bottom - track.Top) / 2;
+        c.Box(track, ink, null, radius);
+        RECT inner = new() { Left = track.Left + stroke, Top = track.Top + stroke, Right = track.Right - stroke, Bottom = track.Bottom - stroke };
+        c.Box(inner, background, null, Math.Max(1, radius - stroke));
+        c.Ellipse(new RECT { Left = box.Left + U(13), Top = box.Top + U(9), Right = box.Left + U(19), Bottom = box.Top + U(15) }, ink, null);
+    }
+
+    /// <summary>The update dot: 7 px, 4 px out past the button's top-right corner, ringed in the rail's color.</summary>
     private void PaintRailDot(Canvas c, RECT r)
     {
         int dot = S(7), ring = S(2);
         int left = r.Right + S(4) - dot, top = r.Top - S(4);
         c.Ellipse(new RECT { Left = left - ring, Top = top - ring, Right = left + dot + ring, Bottom = top + dot + ring }, _theme.Panel2, null);
         c.Ellipse(new RECT { Left = left, Top = top, Right = left + dot, Bottom = top + dot }, _theme.Danger, null);
-    }
-
-    /// <summary>A solid cog: a disc with eight square teeth and a hole the color of the button behind it.</summary>
-    private static void PaintGear(Canvas c, int cx, int cy, int box, int ink, int background)
-    {
-        int tooth = Math.Max(3, (int)Math.Round(box * 0.2));
-        double inner = box * 0.28;
-        double outer = box * 0.40;
-        for (int i = 0; i < 8; i++)
-        {
-            double a = i * Math.PI / 4;
-            int x1 = cx + (int)Math.Round(Math.Cos(a) * inner), y1 = cy + (int)Math.Round(Math.Sin(a) * inner);
-            int x2 = cx + (int)Math.Round(Math.Cos(a) * outer), y2 = cy + (int)Math.Round(Math.Sin(a) * outer);
-            c.Line(x1, y1, x2, y2, ink, tooth);
-        }
-        int r = (int)Math.Round(box * 0.34);
-        c.Ellipse(new RECT { Left = cx - r, Top = cy - r, Right = cx + r, Bottom = cy + r }, ink, null);
-        int hole = Math.Max(2, (int)Math.Round(box * 0.15));
-        c.Ellipse(new RECT { Left = cx - hole, Top = cy - hole, Right = cx + hole, Bottom = cy + hole }, background, null);
     }
 
     // ---- preset bar and page ----------------------------------------------------------------------------------

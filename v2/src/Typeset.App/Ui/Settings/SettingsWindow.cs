@@ -38,7 +38,6 @@ internal sealed unsafe partial class SettingsWindow
 
     private readonly TypesetStore _store;
     private readonly HotkeyHost _hotkeys;
-    private readonly Action _openPopup;
     private UpdateService? _updates;
 
     private nint _hwnd;
@@ -69,13 +68,12 @@ internal sealed unsafe partial class SettingsWindow
     private string? _toastText;
     private ToastKind _toastKind;
 
-    public SettingsWindow(TypesetStore store, HotkeyHost hotkeys, Action openPopup)
+    public SettingsWindow(TypesetStore store, HotkeyHost hotkeys)
     {
         if (s_instance is not null)
             throw new InvalidOperationException("Only one SettingsWindow may exist.");
         _store = store;
         _hotkeys = hotkeys;
-        _openPopup = openPopup;
         s_instance = this;
     }
 
