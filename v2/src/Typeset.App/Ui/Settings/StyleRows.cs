@@ -214,8 +214,8 @@ internal static class StyleRows
         string style = draft().Style;
         (string Label, char Key, nint Font)[] items =
         [
-            ("Bold", 'b', c.Fonts.SmallSemibold),
-            ("Italic", 'i', c.Fonts.SmallSemiboldItalic),
+            ("Bold", 'b', c.Fonts.SmallMedium),
+            ("Italic", 'i', c.Fonts.SmallMediumItalic),
         ];
         int pad = c.S(4), gap = c.S(2), itemPad = c.S(10);
         int width = pad * 2 + gap;

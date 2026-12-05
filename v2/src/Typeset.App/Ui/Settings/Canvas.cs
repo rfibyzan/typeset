@@ -252,7 +252,7 @@ internal sealed unsafe class Canvas
     /// <summary>Natural width of a <see cref="Button"/>: padding 12 px each side, plus the .kbd chip when given.</summary>
     public int ButtonWidth(string label, string? kbd = null, ButtonStyle style = ButtonStyle.Normal)
     {
-        nint font = style == ButtonStyle.Primary ? Fonts.SmallSemibold : Fonts.SmallMedium;
+        nint font = Fonts.SmallMedium;
         int width = S(12) + TextWidth(label, font) + S(12);
         if (kbd is not null)
             width += S(4) + KbdWidth(kbd);

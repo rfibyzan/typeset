@@ -3,6 +3,24 @@
 All notable changes to Typeset, newest first.
 Version numbers follow the in-app `APP_VERSION`.
 
+## [Unreleased]
+
+### Changed
+
+- New look: zinc colors, Geist Regular and Medium, 32 px controls, 6 px
+  and 8 px corners, in both the light and the dark theme.
+- The window header, the preset popup and the app icon use the
+  "typeset" wordmark and "t" in Chronos Serif, drawn from outlines so
+  no extra font ships. The tray icon uses a heavier "t" that stays
+  sharp at 16 px.
+- The Body Text and Caption & Heading pages keep the title and the
+  document preview pinned at the top while the cards scroll.
+- New rail icons (¶, §, a switch), a "Preset" select with a chevron,
+  a shorter Settings page grouped into Appearance, Shortcuts, Backup
+  and Reset cards, and toasts with a status mark that follow the theme.
+- The preset name badge in the header is gone; the preset select
+  already shows it.
+
 ## [2.0.0]
 
 ### Changed

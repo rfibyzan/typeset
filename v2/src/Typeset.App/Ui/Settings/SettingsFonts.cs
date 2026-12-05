@@ -23,13 +23,10 @@ internal sealed class SettingsFonts : IDisposable
         CardTitle = Sans(15, FW_MEDIUM);
         Body = Sans(13, FW_NORMAL);
         BodyMedium = Sans(13, FW_MEDIUM);
-        BodySemibold = Sans(13, FW_MEDIUM);
         Small = Sans(12, FW_NORMAL);
         SmallMedium = Sans(12, FW_MEDIUM);
-        SmallSemibold = Sans(12, FW_MEDIUM);
-        SmallSemiboldItalic = Add(Fonts.FromPixels(ToDevice(12), FW_MEDIUM, s_sansFace, italic: true));
+        SmallMediumItalic = Add(Fonts.FromPixels(ToDevice(12), FW_MEDIUM, s_sansFace, italic: true));
         Mono = MonoFont(11, FW_NORMAL);
-        MonoSemibold = MonoFont(11, FW_SEMIBOLD);
         MonoSmall = MonoFont(10, FW_NORMAL);
         SmallUnderline = Add(Fonts.FromPixels(ToDevice(12), FW_NORMAL, s_sansFace, underline: true));
         UpdateTitle = Sans(13, FW_MEDIUM);
@@ -37,29 +34,26 @@ internal sealed class SettingsFonts : IDisposable
 
     public uint Dpi { get; }
 
-    /// <summary>.page-title, 20 px bold.</summary>
+    /// <summary>Page titles, 20 px Medium.</summary>
     public nint PageTitle { get; }
     /// <summary>Card titles, 15 px Medium.</summary>
     public nint CardTitle { get; }
-    /// <summary>Inputs, .row-name, toast and dirty bar text: 12 px.</summary>
+    /// <summary>Inputs, row names, toast and dirty bar text: 13 px.</summary>
     public nint Body { get; }
     public nint BodyMedium { get; }
-    public nint BodySemibold { get; }
-    /// <summary>.page-sub, .note, .btn: 11 px.</summary>
+    /// <summary>Subtitles, notes, buttons: 12 px.</summary>
     public nint Small { get; }
     public nint SmallMedium { get; }
-    public nint SmallSemibold { get; }
     /// <summary>The Italic button label.</summary>
-    public nint SmallSemiboldItalic { get; }
-    /// <summary>Stepper values, segments, color hex: mono 11 px.</summary>
+    public nint SmallMediumItalic { get; }
+    /// <summary>Mono 11 px: the preset list letters.</summary>
     public nint Mono { get; }
-    public nint MonoSemibold { get; }
-    /// <summary>.kbd, mono 10 px.</summary>
+    /// <summary>Kbd chips and the color picker percent: mono 10 px.</summary>
     public nint MonoSmall { get; }
 
     /// <summary>The version line's links, 12 px underlined.</summary>
     public nint SmallUnderline { get; }
-    /// <summary>.upd-title, 12.5 px bold.</summary>
+    /// <summary>The update card title, 13 px Medium.</summary>
     public nint UpdateTitle { get; }
 
     private nint Sans(double px, int weight) => Add(Fonts.FromPixels(ToDevice(px), weight, s_sansFace!));
