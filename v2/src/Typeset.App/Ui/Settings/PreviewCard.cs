@@ -5,8 +5,12 @@ using static Typeset.App.Win32.NativeMethods;
 
 namespace Typeset.App.Ui.Settings;
 
-/// <summary>What a page decides about its preview: the heading, the px-per-pt scale, the style and spacing shown, and whether the meta line ends with the alignment.</summary>
-internal readonly record struct PreviewLook(string Title, double Scale, string Style, string Spacing, bool ShowAlign);
+/// <summary>
+/// What a page decides about its preview: the heading, the px-per-pt scale, the style and spacing shown, whether the meta
+/// line ends with the alignment, and the fixed height of the text area (96-DPI px).
+/// </summary>
+internal readonly record struct PreviewLook(string Title, double Scale, string Style, string Spacing, bool ShowAlign,
+    int TextArea = PreviewMetrics.TextAreaHeight);
 
 /// <summary>
 /// The Document Preview card: a white paper with the sample text drawn in the draft's font, weight, italic, color,
@@ -31,7 +35,8 @@ internal sealed class PreviewCard : IDisposable
         string face = d.Font.Trim() == "" ? "Times New Roman" : d.Font;
         double size = double.TryParse(d.Size, NumberStyles.Float, CultureInfo.InvariantCulture, out double s) && s > 0 ? s : 12;
         double spacing = double.TryParse(look.Spacing, NumberStyles.Float, CultureInfo.InvariantCulture, out double sp) && sp > 0 ? sp : 1.0;
-        // The preview is pinned above the cards, so big sizes are drawn at most 24 px tall, lines at most 32 px apart and at most 3 lines; the meta line still names the real size.
+        // The preview is pinned above the cards, so its text area has a fixed height: big sizes are drawn at most 24 px tall,
+        // lines at most 32 px apart, and only the lines that fit are shown. The meta line still names the real size.
         int fontPx = Math.Clamp((int)Math.Round(size * look.Scale * c.Fonts.Dpi / 96.0), 1, c.S(MaxFontPx));
         int lineHeight = PreviewMetrics.LineHeight(spacing, fontPx, c.S(PreviewMetrics.MaxLineHeight));
         bool bold = look.Style.Contains('b'), italic = look.Style.Contains('i');
@@ -44,18 +49,19 @@ internal sealed class PreviewCard : IDisposable
         int cardLeft = 0, cardRight = c.Width;
         int paperLeft = cardLeft + pad, paperRight = cardRight - pad;
         int textLeft = paperLeft + border + c.S(16), textRight = paperRight - border - c.S(16);
+        int area = c.S(look.TextArea);
+        int visible = PreviewMetrics.VisibleLines(area, lineHeight, MaxLines);
         List<string> lines = Wrap(c, sample, font, Math.Max(1, textRight - textLeft));
-        bool clipped = lines.Count > MaxLines;
-        if (clipped)
+        if (lines.Count > visible)
         {
-            lines.RemoveRange(MaxLines, lines.Count - MaxLines);
-            lines[MaxLines - 1] += " …";
+            lines.RemoveRange(visible, lines.Count - visible);
+            lines[visible - 1] += " …";
         }
 
         int headTop = top + c.S(10);
         int headHeight = c.S(18);
         int paperTop = headTop + headHeight + c.S(8);
-        int paperHeight = border * 2 + c.S(10) * 2 + lines.Count * lineHeight;
+        int paperHeight = border * 2 + c.S(10) * 2 + area;
         RECT paper = new() { Left = paperLeft, Top = paperTop, Right = paperRight, Bottom = paperTop + paperHeight };
         RECT card = new() { Left = cardLeft, Top = top, Right = cardRight, Bottom = paper.Bottom + pad };
 
@@ -74,7 +80,8 @@ internal sealed class PreviewCard : IDisposable
             "right" => DT_RIGHT,
             _ => DT_LEFT,
         };
-        int y = paper.Top + border + c.S(10);
+        // The lines sit centered in the fixed area, so a short sample does not leave the space below it empty.
+        int y = paper.Top + border + c.S(10) + Math.Max(0, area - lines.Count * lineHeight) / 2;
         foreach (string line in lines)
         {
             c.Text(new RECT { Left = textLeft, Top = y, Right = textRight, Bottom = y + lineHeight }, line, font, color, align | DT_END_ELLIPSIS);

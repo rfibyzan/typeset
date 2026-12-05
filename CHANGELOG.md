@@ -3,6 +3,14 @@
 All notable changes to Typeset, newest first.
 Version numbers follow the in-app `APP_VERSION`.
 
+## [2.1.1]
+
+### Fixed
+
+- The cards on Body Text and Caption & Heading no longer move while you
+  change the size or spacing: the pinned preview keeps a fixed height and
+  shows as many lines as fit.
+
 ## [2.1.0]
 
 ### Changed

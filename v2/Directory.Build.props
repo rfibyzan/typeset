@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <Authors>Rafi Byzan</Authors>
     <RepositoryUrl>https://github.com/rfibyzan/typeset</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

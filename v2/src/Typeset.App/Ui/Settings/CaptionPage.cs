@@ -1,3 +1,4 @@
+using Typeset.Core.Drawing;
 using Typeset.Core.Editing;
 
 namespace Typeset.App.Ui.Settings;
@@ -64,7 +65,8 @@ internal sealed class CaptionPage : ISettingsPage
         bool heading = _segment == 2;
         string style = d.Use.Contains("style") ? d.Style : heading ? "b" : "none";
         string spacing = d.Use.Contains("spacing") ? d.Spacing : "1.0";
-        var look = new PreviewLook(heading ? "Heading Preview" : "Caption Preview", 1.25, style, spacing, false);
+        var look = new PreviewLook(heading ? "Heading Preview" : "Caption Preview", 1.25, style, spacing, false,
+            PreviewMetrics.CaptionTextAreaHeight);
         return _preview.Paint(c, y + c.S(12), d, Samples[_segment], look);
     }
 
