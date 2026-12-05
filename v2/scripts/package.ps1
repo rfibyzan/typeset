@@ -1,5 +1,7 @@
-# Builds the 2.0.0 release zip from a fresh publish: release\Typeset-2.0.0\ -> release\Typeset-2.0.0.zip, then prints the
-# size, SHA-256 and the update.json text, and writes that text to release\update-2.0.0.json. Never touches the repo-root update.json.
+# Builds the release zip for the <Version> in Directory.Build.props from a fresh publish: release\Typeset-<ver>\ ->
+# release\Typeset-<ver>.zip, then prints the size, SHA-256 and the update.json text (-Notes is its notes) and writes that
+# text to release\update-<ver>.json. Never touches the repo-root update.json.
+param([string]$Notes = 'Typeset 2.0: native rewrite. No WebView, idles under 15 MB, built-in updates.')
 $ErrorActionPreference = 'Stop'
 $v2   = Split-Path -Parent $PSScriptRoot
 $root = Split-Path -Parent $v2
@@ -60,7 +62,7 @@ $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $json = [ordered]@{
     version = $ver
     url     = "https://github.com/rfibyzan/typeset/releases/download/v$ver/$name.zip"
-    notes   = 'Typeset 2.0: native rewrite. No WebView, idles under 15 MB, built-in updates.'
+    notes   = $Notes
     size    = $size
     sha256  = $sha
 } | ConvertTo-Json

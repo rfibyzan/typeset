@@ -124,8 +124,10 @@ public class UpdateManifestTests
     {
         var a = new UpdateManifest("2.0.0", GoodUrl, "", 0, null);
         var b = new UpdateManifest("2.0.1", GoodUrl, "", 0, null);
-        Assert.False(a.IsNewerThan(AppVersion.Current));
-        Assert.True(b.IsNewerThan(AppVersion.Current));
+        var current = new UpdateManifest(AppVersion.Current, GoodUrl, "", 0, null);
+        Assert.False(a.IsNewerThan("2.0.0"));
+        Assert.True(b.IsNewerThan("2.0.0"));
+        Assert.False(current.IsNewerThan(AppVersion.Current));
     }
 
     [Fact]

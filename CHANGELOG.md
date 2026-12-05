@@ -3,7 +3,7 @@
 All notable changes to Typeset, newest first.
 Version numbers follow the in-app `APP_VERSION`.
 
-## [Unreleased]
+## [2.1.0]
 
 ### Changed
 
@@ -20,6 +20,7 @@ Version numbers follow the in-app `APP_VERSION`.
   and Reset cards, and toasts with a status mark that follow the theme.
 - The preset name badge in the header is gone; the preset select
   already shows it.
+- Status dots are round, and the "Ctrl S" hint in Save is easier to read.
 
 ## [2.0.0]
 
