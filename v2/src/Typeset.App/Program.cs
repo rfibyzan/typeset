@@ -61,6 +61,7 @@ internal static unsafe class Program
 
         var store = new TypesetStore(new IniFile(iniPath));
         store.EnsureDefaults();
+        Toast.IsDark = () => store.IsDarkTheme;
 
         // Messages show in the Settings window while it is the foreground window, else as the desktop toast
         // (with Settings open behind Word, an in-window toast would not be seen).

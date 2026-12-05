@@ -6,14 +6,13 @@ namespace Typeset.App.Ui;
 internal enum ToastKind { Ok, Error, Info }
 
 /// <summary>
-/// The bottom-right notification, ported from 1.0.17 ShowToast. One layered window is created on first use and reused;
+/// The bottom-right notification: a card in the current theme with a status disc and the message. One layered window is created on first use and reused;
 /// a new toast replaces the current one and restarts its timers. The fades step the window alpha from a timer so the
 /// thread keeps serving hotkeys while a toast is on screen. Main thread only.
 /// </summary>
 internal static unsafe class Toast
 {
     private const string ClassName = "Typeset.v2.Toast";
-    private const string Dot = "●";
     private const nuint DismissTimer = 1;
     private const nuint FadeTimer = 2;
     private const uint FadeIntervalMs = 16;
@@ -24,14 +23,16 @@ internal static unsafe class Toast
     private static int s_fadeStep;
     private static bool s_fadingIn;
     private static uint s_holdMs;
-    private static nint s_background;
+    private static Palette s_palette = Palette.Dark;
     private static string s_message = "";
     private static ToastKind s_kind;
+
+    /// <summary>Read on every toast, so the toast follows the theme setting. Program points it at the store.</summary>
+    public static Func<bool> IsDark { get; set; } = () => true;
     private static RECT s_dotRect;
     private static RECT s_textRect;
 
     private static uint s_fontDpi;
-    private static nint s_dotFont;
     private static nint s_textFont;
     private static string? s_textFace;
 
@@ -59,19 +60,21 @@ internal static unsafe class Toast
         uint dpi = MonitorDpi(monitor);
         EnsureFonts(dpi);
         int Scale(int px) => (int)(px * dpi / 96);
+        s_palette = Palette.For(IsDark());
+        uint border = Palette.ToColorRef(s_palette.Border);
+        DwmSetWindowAttribute(s_hwnd, DWMWA_BORDER_COLOR, &border, sizeof(uint));
 
-        SIZE dot = Measure(s_dotFont, Dot);
         SIZE text = Measure(s_textFont, message);
 
-        int marginX = Scale(16), marginY = Scale(10), gap = Scale(8);
-        int lineHeight = Math.Max(dot.Cy, text.Cy);
-        int maxText = Math.Max(0, work.Right - work.Left - Scale(40) - 2 * marginX - dot.Cx - gap);
+        // Card: 12 px in, a 16 px disc, 8 px, the text, 14 px out; 40 px tall.
+        int left = Scale(12), disc = Scale(16), gap = Scale(8), right = Scale(14);
+        int height = Scale(40);
+        int maxText = Math.Max(0, work.Right - work.Left - Scale(40) - left - disc - gap - right);
         int textWidth = Math.Min(text.Cx, maxText);
-        int width = marginX + dot.Cx + gap + textWidth + marginX;
-        int height = marginY + lineHeight + marginY;
+        int width = left + disc + gap + textWidth + right;
 
-        s_dotRect = new RECT { Left = marginX, Top = marginY, Right = marginX + dot.Cx, Bottom = marginY + lineHeight };
-        s_textRect = new RECT { Left = s_dotRect.Right + gap, Top = marginY, Right = s_dotRect.Right + gap + textWidth, Bottom = marginY + lineHeight };
+        s_dotRect = new RECT { Left = left, Top = (height - disc) / 2, Right = left + disc, Bottom = (height - disc) / 2 + disc };
+        s_textRect = new RECT { Left = s_dotRect.Right + gap, Top = 0, Right = s_dotRect.Right + gap + textWidth, Bottom = height };
 
         int x = work.Right - width - 20;
         int y = work.Bottom - height - 18;
@@ -108,7 +111,6 @@ internal static unsafe class Toast
             0, 0, 0, 0, 0, 0, GetModuleHandleW(0), 0);
         if (s_hwnd == 0)
             return false;
-        s_background = CreateSolidBrush(Palette.ToColorRef(Palette.ToastBackground));
         int corner = DWMWCP_ROUND;
         DwmSetWindowAttribute(s_hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(int));
         return true;
@@ -120,20 +122,17 @@ internal static unsafe class Toast
         return GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY) >= 0 && dpiX > 0 ? dpiX : 96;
     }
 
-    /// <summary>Segoe UI Symbol 8pt for the dot, Geist 9pt semibold for the text (Segoe UI when Geist is missing).</summary>
+    /// <summary>Geist 13 px regular for the text (Segoe UI when Geist is missing).</summary>
     private static void EnsureFonts(uint dpi)
     {
         if (dpi == s_fontDpi && s_textFont != 0)
             return;
-        if (s_dotFont != 0)
-            DeleteObject(s_dotFont);
         if (s_textFont != 0)
             DeleteObject(s_textFont);
 
         s_fontDpi = dpi;
-        s_dotFont = Fonts.FromPoints(8, FW_NORMAL, "Segoe UI Symbol", dpi);
         s_textFace ??= Fonts.IsInstalled("Geist") ? "Geist" : "Segoe UI";
-        s_textFont = Fonts.FromPoints(9, FW_SEMIBOLD, s_textFace, dpi);
+        s_textFont = Fonts.FromPixels((int)(13 * dpi / 96), FW_NORMAL, s_textFace);
     }
 
     private static SIZE Measure(nint font, string text)
@@ -150,28 +149,13 @@ internal static unsafe class Toast
 
     private static void Paint(nint dc)
     {
-        RECT client = new() { Right = s_textRect.Right + s_dotRect.Left, Bottom = s_textRect.Bottom + s_dotRect.Top };
-        FillRect(dc, &client, s_background);
+        Palette p = s_palette;
+        RECT client;
+        GetClientRect(s_hwnd, &client);
+        Gdi.Fill(dc, client, p.Panel);
         SetBkMode(dc, TRANSPARENT);
-
-        int dotColor = s_kind switch
-        {
-            ToastKind.Error => Palette.ToastError,
-            ToastKind.Info => Palette.ToastInfo,
-            _ => Palette.ToastOk,
-        };
-        nint old = SelectObject(dc, s_dotFont);
-        SetTextColor(dc, Palette.ToColorRef(dotColor));
-        RECT dotRect = s_dotRect;
-        fixed (char* p = Dot)
-            DrawTextW(dc, p, Dot.Length, &dotRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-
-        SelectObject(dc, s_textFont);
-        SetTextColor(dc, Palette.ToColorRef(Palette.ToastText));
-        RECT textRect = s_textRect;
-        fixed (char* p = s_message)
-            DrawTextW(dc, p, s_message.Length, &textRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-        SelectObject(dc, old);
+        StatusDisc.Paint(dc, s_dotRect, s_kind, p);
+        Gdi.DrawText(dc, s_textFont, p.Text, s_message, s_textRect, DT_LEFT | DT_END_ELLIPSIS);
     }
 
     private static void SetFadeStep(int step)

@@ -15,22 +15,15 @@ internal sealed unsafe class SwitcherWindow
 
     // Layout in 96-DPI pixels.
     private const int Width = 400;
-    private const int HeaderHeight = 44;
-    private const int RowHeight = 34;
+    private const int HeaderHeight = 48;
+    private const int RowHeight = 32;
     private const int FooterHeight = 32;
+    private const int ListPad = 6;
     private const int MaxVisibleRows = 10;
 
-    private const string Title = "Typeset";
-    private const string SearchHint = "/ search";
-    private const string FooterText = "letter: activate · / search · Esc cancel";
+    private const string SearchHint = "Search presets";
     private const string EmptyText = "No presets yet. Create one in Settings.";
-    private const string NoMatchText = "No matching presets";
-    private const string ActiveDot = "●";
     private const string NoLetter = "·";
-
-    // .sw-row:hover / .hi in ui/switcher.html: rgba(127, 127, 140, 0.14) over the panel.
-    private const int HighlightTint = 0x7F7F8C;
-    private const double HighlightAlpha = 0.14;
 
     private static SwitcherWindow? s_instance;
 
@@ -61,15 +54,10 @@ internal sealed unsafe class SwitcherWindow
     private string _filter = "";
 
     private uint _fontDpi;
-    private nint _titleFont;
     private nint _textFont;
-    private nint _textBoldFont;
     private nint _smallFont;
-    private nint _monoFont;
-    private nint _monoBoldFont;
-    private nint _symbolFont;
+    private nint _smallMediumFont;
     private static string? s_sansFace;
-    private static string? s_monoFace;
 
     /// <param name="toast">Where messages go: the Settings window while it is visible, else the desktop toast.</param>
     /// <param name="onActivated">Runs after a letter or click made a preset the active one.</param>
@@ -129,7 +117,7 @@ internal sealed unsafe class SwitcherWindow
 
         _visibleRows = Math.Clamp(_rows.Count, 1, MaxVisibleRows);
         _width = Scale(Width);
-        _height = Scale(HeaderHeight) + _visibleRows * Scale(RowHeight) + Scale(FooterHeight);
+        _height = Scale(HeaderHeight) + Scale(ListPad) + _visibleRows * Scale(RowHeight) + Scale(ListPad) + Scale(FooterHeight);
         _scroll = 0;
         ScrollToHighlight();
 
@@ -338,7 +326,7 @@ internal sealed unsafe class SwitcherWindow
 
     private void OnClick(int y)
     {
-        int top = Scale(HeaderHeight);
+        int top = Scale(HeaderHeight) + Scale(ListPad);
         if (y < top || y >= top + _visibleRows * Scale(RowHeight))
             return;
         int index = _scroll + (y - top) / Scale(RowHeight);
@@ -361,7 +349,7 @@ internal sealed unsafe class SwitcherWindow
     {
         if (_fontDpi == _dpi && _textFont != 0)
             return;
-        foreach (nint font in (ReadOnlySpan<nint>)[_titleFont, _textFont, _textBoldFont, _smallFont, _monoFont, _monoBoldFont, _symbolFont])
+        foreach (nint font in (ReadOnlySpan<nint>)[_textFont, _smallFont, _smallMediumFont])
         {
             if (font != 0)
                 DeleteObject(font);
@@ -369,14 +357,9 @@ internal sealed unsafe class SwitcherWindow
 
         _fontDpi = _dpi;
         s_sansFace ??= Fonts.IsInstalled("Geist") ? "Geist" : "Segoe UI";
-        s_monoFace ??= Fonts.IsInstalled("JetBrains Mono") ? "JetBrains Mono" : "Consolas";
-        _titleFont = Fonts.FromPixels(Scale(14), FW_SEMIBOLD, s_sansFace);
         _textFont = Fonts.FromPixels(Scale(13), FW_NORMAL, s_sansFace);
-        _textBoldFont = Fonts.FromPixels(Scale(13), FW_SEMIBOLD, s_sansFace);
-        _smallFont = Fonts.FromPixels(Scale(11), FW_NORMAL, s_sansFace);
-        _monoFont = Fonts.FromPixels(Scale(11), FW_NORMAL, s_monoFace);
-        _monoBoldFont = Fonts.FromPixels(Scale(11), FW_SEMIBOLD, s_monoFace);
-        _symbolFont = Fonts.FromPixels(Scale(10), FW_NORMAL, "Segoe UI Symbol");
+        _smallFont = Fonts.FromPixels(Scale(12), FW_NORMAL, s_sansFace);
+        _smallMediumFont = Fonts.FromPixels(Scale(12), FW_MEDIUM, s_sansFace);
     }
 
     private void Paint(nint target)
@@ -395,10 +378,7 @@ internal sealed unsafe class SwitcherWindow
             PaintHeader(dc, p);
             PaintRows(dc, p);
 
-            int footerTop = _height - Scale(FooterHeight);
-            Fill(dc, new RECT { Top = footerTop, Right = _width, Bottom = footerTop + Math.Max(1, Scale(1)) }, p.Border);
-            DrawText(dc, _smallFont, p.Muted, FooterText,
-                new RECT { Left = Scale(14), Top = footerTop, Right = _width - Scale(14), Bottom = _height }, DT_LEFT);
+            PaintFooter(dc, p);
 
             BitBlt(target, 0, 0, _width, _height, dc, 0, 0, SRCCOPY);
         }
@@ -414,23 +394,25 @@ internal sealed unsafe class SwitcherWindow
     private void PaintHeader(nint dc, Palette p)
     {
         int headerHeight = Scale(HeaderHeight);
-        DrawText(dc, _titleFont, p.Text, Title,
-            new RECT { Left = Scale(16), Top = 0, Right = Scale(120), Bottom = headerHeight }, DT_LEFT);
+        Glyph mark = Glyphs.Wordmark;
+        int markHeight = Scale(26);
+        int markWidth = (int)Math.Round(markHeight * mark.Width / mark.Height);
+        int markTop = (headerHeight - markHeight) / 2;
+        Gdi.Glyph(dc, mark, new RECT { Left = Scale(16), Top = markTop, Right = Scale(16) + markWidth, Bottom = markTop + markHeight }, p.Text);
 
-        // The search field: the hint until "/" is pressed, then the typed text and a caret.
-        RECT box = new()
-        {
-            Left = _width - Scale(12) - Scale(200),
-            Top = Scale(8),
-            Right = _width - Scale(12),
-            Bottom = headerHeight - Scale(8),
-        };
-        RoundBox(dc, box, p.Control, _searching ? p.Accent : p.Border, Scale(8));
+        // The search field: the hint and a "/" chip until "/" is pressed, then the typed text and a caret.
+        int boxHeight = Scale(28);
+        int boxTop = (headerHeight - boxHeight) / 2;
+        RECT box = new() { Left = _width - Scale(10) - Scale(200), Top = boxTop, Right = _width - Scale(10), Bottom = boxTop + boxHeight };
+        RoundBox(dc, box, p.Panel, _searching ? p.Ring : p.Border, Scale(6));
+        PaintSearchIcon(dc, box.Left + Scale(10), (box.Top + box.Bottom) / 2, _searching ? p.Text : p.Muted);
 
-        RECT inner = new() { Left = box.Left + Scale(10), Top = box.Top, Right = box.Right - Scale(10), Bottom = box.Bottom };
+        RECT inner = new() { Left = box.Left + Scale(30), Top = box.Top, Right = box.Right - Scale(8), Bottom = box.Bottom };
         if (!_searching)
         {
-            DrawText(dc, _textFont, p.Subtle, SearchHint, inner, DT_LEFT);
+            DrawText(dc, _textFont, p.Muted, SearchHint, inner, DT_LEFT);
+            int chip = Scale(18);
+            Kbd(dc, p, "/", box.Right - Scale(5) - chip, (box.Top + box.Bottom) / 2, chip);
         }
         else
         {
@@ -442,28 +424,65 @@ internal sealed unsafe class SwitcherWindow
             // A long query keeps its end in view.
             DrawText(dc, _textFont, p.Text, _filter, textRect, textWidth > available ? DT_RIGHT : DT_LEFT);
             int caretX = inner.Left + Math.Min(textWidth, available) + Scale(1);
-            int caretHalf = Scale(8);
+            int caretHalf = Scale(7);
             int middle = (box.Top + box.Bottom) / 2;
-            Fill(dc, new RECT { Left = caretX, Top = middle - caretHalf, Right = caretX + caretWidth, Bottom = middle + caretHalf }, p.Accent);
+            Fill(dc, new RECT { Left = caretX, Top = middle - caretHalf, Right = caretX + caretWidth, Bottom = middle + caretHalf }, p.Text);
         }
 
         Fill(dc, new RECT { Top = headerHeight - Math.Max(1, Scale(1)), Right = _width, Bottom = headerHeight }, p.Border);
     }
 
+    /// <summary>A 16 px magnifier whose left edge is <paramref name="x"/>.</summary>
+    private void PaintSearchIcon(nint dc, int x, int cy, int rgb)
+    {
+        int size = Scale(16);
+        Gdi.Glyph(dc, Glyphs.Search, new RECT { Left = x, Top = cy - size / 2, Right = x + size, Bottom = cy - size / 2 + size }, rgb);
+    }
+
+    /// <summary>A keyboard chip: muted fill, border, radius 4; returns its right edge.</summary>
+    private int Kbd(nint dc, Palette p, string text, int x, int cy, int minWidth = 0)
+    {
+        int height = Scale(18);
+        int width = Math.Max(minWidth, Measure(dc, _smallFont, text).Cx + Scale(12));
+        RECT r = new() { Left = x, Top = cy - height / 2, Right = x + width, Bottom = cy - height / 2 + height };
+        RoundBox(dc, r, p.MutedFill, p.Border, Scale(4));
+        DrawText(dc, _smallFont, p.Muted, text, r, DT_CENTER);
+        return r.Right;
+    }
+
+    private void PaintFooter(nint dc, Palette p)
+    {
+        int footerTop = _height - Scale(FooterHeight);
+        Fill(dc, new RECT { Top = footerTop, Right = _width, Bottom = footerTop + Math.Max(1, Scale(1)) }, p.Border);
+        int cy = (footerTop + _height) / 2;
+        int x = Scale(14);
+        int Label(int left, string text, nint font, int rgb)
+        {
+            int w = Measure(dc, font, text).Cx;
+            DrawText(dc, font, rgb, text, new RECT { Left = left, Top = footerTop, Right = left + w, Bottom = _height }, DT_LEFT);
+            return left + w;
+        }
+        x = Label(x, "Letter", _smallMediumFont, p.Text) + Scale(6);
+        x = Label(x, "activate", _smallFont, p.Muted) + Scale(12);
+        x = Kbd(dc, p, "/", x, cy, Scale(18)) + Scale(6);
+        x = Label(x, "search", _smallFont, p.Muted) + Scale(12);
+        x = Kbd(dc, p, "Esc", x, cy) + Scale(6);
+        Label(x, "close", _smallFont, p.Muted);
+    }
+
     private void PaintRows(nint dc, Palette p)
     {
-        int top = Scale(HeaderHeight);
+        int top = Scale(HeaderHeight) + Scale(ListPad);
         int rowHeight = Scale(RowHeight);
 
         if (_rows.Count == 0)
         {
-            string message = _names.Count == 0 ? EmptyText : NoMatchText;
-            DrawText(dc, _textFont, p.Subtle, message,
-                new RECT { Left = Scale(12), Top = top, Right = _width - Scale(12), Bottom = top + _visibleRows * rowHeight }, DT_CENTER);
+            string message = _names.Count == 0 ? EmptyText : $"No presets match “{_filter}”. Press Esc to clear the search.";
+            DrawText(dc, _textFont, p.Muted, message,
+                new RECT { Left = Scale(12), Top = top, Right = _width - Scale(12), Bottom = top + _visibleRows * rowHeight }, DT_CENTER | DT_END_ELLIPSIS);
             return;
         }
 
-        int highlight = Blend(p.Panel, HighlightTint, HighlightAlpha);
         int last = Math.Min(_rows.Count, _scroll + _visibleRows);
         for (int i = _scroll; i < last; i++)
         {
@@ -471,43 +490,41 @@ internal sealed unsafe class SwitcherWindow
             int y = top + (i - _scroll) * rowHeight;
 
             if (i == _highlight)
-            {
-                RoundBox(dc, new RECT { Left = Scale(8), Top = y + Scale(2), Right = _width - Scale(8), Bottom = y + rowHeight - Scale(2) },
-                    highlight, null, Scale(8));
-            }
+                RoundBox(dc, new RECT { Left = Scale(8), Top = y, Right = _width - Scale(8), Bottom = y + rowHeight }, p.MutedFill, null, Scale(6));
 
             int badgeSize = Scale(20);
-            RECT badge = new() { Left = Scale(17), Top = y + (rowHeight - badgeSize) / 2 };
+            RECT badge = new() { Left = Scale(16), Top = y + (rowHeight - badgeSize) / 2 };
             badge.Right = badge.Left + badgeSize;
             badge.Bottom = badge.Top + badgeSize;
             if (row.Key is { } key)
             {
-                RoundBox(dc, badge, p.Control, p.Border, Scale(6));
-                DrawText(dc, _monoBoldFont, p.Text, key.ToString(), badge, DT_CENTER);
+                RoundBox(dc, badge, p.Panel, p.Border, Scale(4));
+                DrawText(dc, _smallMediumFont, p.Text, key.ToString(), badge, DT_CENTER);
             }
             else
             {
-                DrawText(dc, _monoBoldFont, p.Subtle, NoLetter, badge, DT_CENTER);
+                DrawText(dc, _smallMediumFont, p.Muted, NoLetter, badge, DT_CENTER);
             }
 
             int x = badge.Right + Scale(10);
             if (row.IsActive)
             {
-                int dotWidth = Measure(dc, _symbolFont, ActiveDot).Cx;
-                DrawText(dc, _symbolFont, p.Accent, ActiveDot, new RECT { Left = x, Top = y, Right = x + dotWidth, Bottom = y + rowHeight }, DT_LEFT);
-                x += dotWidth + Scale(6);
+                int dot = Scale(6);
+                int mid = y + rowHeight / 2;
+                Gdi.Glyph(dc, Glyphs.Disc, new RECT { Left = x, Top = mid - dot / 2, Right = x + dot, Bottom = mid - dot / 2 + dot }, p.Accent);
+                x += dot + Scale(8);
             }
 
-            int right = _width - Scale(17);
+            int right = _width - Scale(16);
             if (row.LastUsed is { } used)
             {
                 string time = SwitcherModel.RelativeTime(used, _now);
-                int timeWidth = Measure(dc, _monoFont, time).Cx;
-                DrawText(dc, _monoFont, p.Subtle, time, new RECT { Left = right - timeWidth, Top = y, Right = right, Bottom = y + rowHeight }, DT_RIGHT);
-                right -= timeWidth + Scale(10);
+                int timeWidth = Measure(dc, _smallFont, time).Cx;
+                DrawText(dc, _smallFont, p.Muted, time, new RECT { Left = right - timeWidth, Top = y, Right = right, Bottom = y + rowHeight }, DT_RIGHT);
+                right -= timeWidth + Scale(12);
             }
 
-            DrawText(dc, row.IsActive ? _textBoldFont : _textFont, p.Text, row.Name,
+            DrawText(dc, _textFont, p.Text, row.Name,
                 new RECT { Left = x, Top = y, Right = right, Bottom = y + rowHeight }, DT_LEFT | DT_END_ELLIPSIS);
         }
 
@@ -517,7 +534,7 @@ internal sealed unsafe class SwitcherWindow
             int thumb = Math.Max(Scale(16), track * _visibleRows / _rows.Count);
             int thumbTop = top + (track - thumb) * _scroll / (_rows.Count - _visibleRows);
             int barWidth = Math.Max(2, Scale(3));
-            Fill(dc, new RECT { Left = _width - Scale(4) - barWidth, Top = thumbTop, Right = _width - Scale(4), Bottom = thumbTop + thumb }, p.Subtle);
+            Fill(dc, new RECT { Left = _width - Scale(3) - barWidth, Top = thumbTop, Right = _width - Scale(3), Bottom = thumbTop + thumb }, p.Border);
         }
     }
 

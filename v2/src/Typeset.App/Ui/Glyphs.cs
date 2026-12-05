@@ -56,4 +56,34 @@ internal static class Glyphs
             [1, 0, 0, 1, 7.17, 3], 0.9),
     ]);
     private static Glyph? s_section;
+    private static readonly double[] Identity = [1, 0, 0, 1, 0, 0];
+
+    /// <summary>A circle as four cubic arcs, centered at (cx, cy).</summary>
+    private static string Circle(double cx, double cy, double r)
+    {
+        double k = r * 0.5523;
+        return FormattableString.Invariant(
+            $"M{cx} {cy - r}C{cx + k} {cy - r} {cx + r} {cy - k} {cx + r} {cy}C{cx + r} {cy + k} {cx + k} {cy + r} {cx} {cy + r}C{cx - k} {cy + r} {cx - r} {cy + k} {cx - r} {cy}C{cx - r} {cy - k} {cx - k} {cy - r} {cx} {cy - r}Z");
+    }
+
+    /// <summary>A filled disc: the toast status disc and the active-preset dot.</summary>
+    public static Glyph Disc => s_disc ??= new Glyph(16, 16, [Glyph.Part(Circle(8, 8, 8), Identity, 0)]);
+    private static Glyph? s_disc;
+
+    /// <summary>The toast marks on a 16 px disc, 1.5 px strokes with round ends.</summary>
+    public static Glyph Check => s_check ??= new Glyph(16, 16, [Glyph.Part("M4.8 8.4L7 10.6L11.2 5.6", Identity, 1.5)]);
+    private static Glyph? s_check;
+
+    public static Glyph Cross => s_cross ??= new Glyph(16, 16,
+        [Glyph.Part("M5.5 5.5L10.5 10.5", Identity, 1.5), Glyph.Part("M10.5 5.5L5.5 10.5", Identity, 1.5)]);
+    private static Glyph? s_cross;
+
+    public static Glyph Info => s_info ??= new Glyph(16, 16,
+        [Glyph.Part("M8 7.5L8 11.5", Identity, 1.5), Glyph.Part(Circle(8, 5, 0.95), Identity, 0)]);
+    private static Glyph? s_info;
+
+    /// <summary>The search field magnifier: a ring and a handle in a 16 px box.</summary>
+    public static Glyph Search => s_search ??= new Glyph(16, 16,
+        [Glyph.Part(Circle(7, 7, 4.5), Identity, 1.5), Glyph.Part("M10.3 10.3L13.5 13.5", Identity, 1.5)]);
+    private static Glyph? s_search;
 }

@@ -52,13 +52,6 @@ internal readonly record struct Palette(
     /// <summary>"destructive".</summary>
     public int Destructive => IsDark ? 0xEF4444 : 0xDC2626;
 
-    // The toast is dark in both themes, as in 1.0.17.
-    public const int ToastBackground = 0x141416;
-    public const int ToastText = 0xFFFFFF;
-    public const int ToastOk = 0x10B981;
-    public const int ToastError = 0xF87171;
-    public const int ToastInfo = 0xA1A1AA;
-
     /// <summary>0xRRGGBB to a GDI COLORREF (0x00BBGGRR).</summary>
     public static uint ToColorRef(int rgb) => (uint)(((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF));
 }
